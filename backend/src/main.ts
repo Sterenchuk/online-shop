@@ -4,10 +4,13 @@ import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AllExceptionsFilter } from './common/filters/all-exception.filter';
+import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('shop');
+
+  app.use(cookieParser());
 
   const configSerive = app.get(ConfigService);
   const port = configSerive.get<number>('PORT', 3000);

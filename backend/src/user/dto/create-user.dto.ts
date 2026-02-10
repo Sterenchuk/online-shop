@@ -22,13 +22,11 @@ export class CreateUserDto {
   password: string;
 
   @ApiPropertyOptional({ description: 'User full name' })
-  @IsOptional()
   @IsString()
   @IsNotEmpty()
-  name?: string;
+  name: string;
 
   @ApiPropertyOptional({ enum: Role, description: 'Role of the user', default: Role.USER })
-  @IsOptional()
   @IsEnum(Role)
-  role?: Role;
+  role: Role;
 }

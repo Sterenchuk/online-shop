@@ -15,8 +15,8 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UUIDValidationPipe } from '../common/pipes/uuid-validation.pipe';
 import { ApiTags, ApiOperation, ApiParam, ApiBody } from '@nestjs/swagger';
-import { User } from '@prisma/client';
 import type { IResponse } from '../common/interfaces/general.response';
+import { SafeUser } from './entities/user.entity';
 
 @ApiTags('users')
 @Controller('users')
@@ -25,7 +25,7 @@ export class UserController {
 
   @Get()
   @ApiOperation({ summary: 'Get all users' })
-  async getAllUsers(): Promise<IResponse<User[]>> {
+  async getAllUsers(): Promise<IResponse<SafeUser[]>> {
     const users = await this.userService.getAllUsers();
     return { data: users, success: true };
   }
@@ -33,7 +33,7 @@ export class UserController {
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', description: 'UUID of the user' })
-  async getUserById(@Param('id', UUIDValidationPipe) id: string): Promise<IResponse<User>> {
+  async getUserById(@Param('id', UUIDValidationPipe) id: string): Promise<IResponse<SafeUser>> {
     const user = await this.userService.getUserById(id);
     return { data: user, success: true };
   }
@@ -42,7 +42,7 @@ export class UserController {
   @ApiOperation({ summary: 'Create a new user' })
   @ApiBody({ type: CreateUserDto })
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
-  async createUser(@Body() data: CreateUserDto): Promise<IResponse<User>> {
+  async createUser(@Body() data: CreateUserDto): Promise<IResponse<SafeUser>> {
     const user = await this.userService.createUser(data);
     return { data: user, success: true, message: 'User created successfully' };
   }
@@ -55,7 +55,7 @@ export class UserController {
   async updateUser(
     @Param('id', UUIDValidationPipe) id: string,
     @Body() data: UpdateUserDto,
-  ): Promise<IResponse<User>> {
+  ): Promise<IResponse<SafeUser>> {
     const user = await this.userService.updateUser(id, data);
     return { data: user, success: true, message: 'User updated successfully' };
   }

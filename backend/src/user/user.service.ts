@@ -21,6 +21,10 @@ export class UserService {
     return user;
   }
 
+  async getUserByEmail(email: string) {
+    return await this.repo.getByEmail(email);
+  }
+
   async createUser(data: Prisma.UserCreateInput) {
     const hashedPassword = await hashPassword(data.password);
 
