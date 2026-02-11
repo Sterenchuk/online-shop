@@ -16,8 +16,133 @@ model User {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  refreshToken            RefreshToken?
-  ActionTokens ActionToken[]
+  refreshToken RefreshToken?
+  actionTokens ActionToken[]
+  cart         Cart?
+  reviews      Review[]
+  orders       Order[]
+}
+
+model Category {
+  id       String  @id @default(uuid())
+  name     String
+  slug     String  @unique
+  imageUrl String?
+
+  // Self-relation for the tree
+  parentId String?
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+
+  products Product[]
+}
+
+model Product {
+  id        String    @id @default(uuid())
+  name      String    
+  slug      String    @unique
+  price     Int     //cents
+  stock     Int       @default(0)
+  isFeatured  Boolean @default(false)
+  description String
+
+
+  categoryId String
+  category  Category @relation(fields: [categoryId], references: [id])
+
+  images    ProductImage[]
+  cartItems CartItem[]
+  reviews   Review[]
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Full-text search index (covers name + description)
+  @@index([name])
+} 
+
+
+model ProductImage {
+  id        String  @id @default(uuid())
+  productId String
+  url       String
+  position  Int     @default(0) // order of display
+  isPrimary Boolean @default(false)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Review { 
+  id        String   @id @default(uuid())
+  userId    String
+  productId String
+  rating    Int      // 1–5 
+  title     String?
+  body      String?  @db.Text
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+}
+
+model Cart { 
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items CartItem[]
+}
+
+model CartItem{
+  id        String   @id @default(uuid())
+  cartId    String
+  productId String
+  quantity  Int      @default(1)
+
+  cart    Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  //no duplicate 
+  @@unique([cartId, productId])
+}
+
+model Order { 
+  id          String      @id @default(uuid())
+  userId      String
+  status      OrderStatus @default(PENDING)
+  totalAmount Int         // cents
+
+  // Shipping info snapshotted at checkout time
+  fullName    String
+  address     String
+  city        String
+  country     String
+  postalCode  String
+  phone       String?
+
+  createdAt DateTime @default(now())
+
+  user  User        @relation(fields: [userId], references: [id])
+  items OrderItem[]
+}
+
+model OrderItem {
+  id        String @id @default(uuid())
+  orderId   String
+  productId String
+
+  // Snapshot — if product changes later, order stays correct
+  productName String
+  unitPrice   Int
+  quantity    Int
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
 }
 
 model RefreshToken {
@@ -49,4 +174,12 @@ enum TokenType {
 enum Role {
   USER
   ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
 }
