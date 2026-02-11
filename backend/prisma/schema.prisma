@@ -7,27 +7,45 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(uuid())
-  role      Role     @default(USER)
-  email     String   @unique
-  password  String   @db.Text
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String   @id @default(uuid())
+  role            Role     @default(USER)
+  email           String   @unique
+  password        String   @db.Text
+  name            String
+  isEmailVerified Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  refreshToken RefreshToken?
+  refreshToken            RefreshToken?
+  ActionTokens ActionToken[]
 }
-
 
 model RefreshToken {
   id        String    @id @default(uuid())
   userId    String    @unique
   tokenHash String    @unique
   createdAt DateTime  @default(now())
-  expiresAt DateTime   
+  expiresAt DateTime  
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+model ActionToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  type      TokenType
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum TokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
 enum Role {
   USER
   ADMIN

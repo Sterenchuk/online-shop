@@ -32,6 +32,7 @@ async function bootstrap() {
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Shop API')
     .setDescription('The online shoping app API documantation')
+    .addCookieAuth('access_token')
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);

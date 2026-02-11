@@ -31,4 +31,13 @@ export class UserRepository {
   delete(id: string) {
     return this.db.user.delete({ where: { id }, select: SELECT_USER_FUILDS });
   }
+
+  markEmailVerified(id) {
+    return this.db.user.update({
+      where: { id },
+      data: {
+        isEmailVerified: true,
+      },
+    });
+  }
 }

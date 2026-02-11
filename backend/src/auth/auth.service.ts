@@ -2,17 +2,19 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { UserService } from 'src/user/user.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { hashPassword } from 'src/common/helpers/hash-password';
 import { RegisterDto } from './dto/register.dto';
 import { JwtPayload } from 'src/user/entities/user.entity';
 import { LoginDto } from './dto/login.dto';
-import { verifyPassword } from 'src/common/helpers/verify-password';
+import { verifyPassword } from 'src/common/helpers/passwords/verify-password';
 import { InvalidCredentialsException } from '../common/exceptions/auth.exceptions';
 import { StringValue } from 'ms';
-import { Role } from '@prisma/client';
-import { createHash, randomBytes } from 'crypto';
-import { RefreshTokenService } from './refresh-token.service';
+import { Role, TokenType } from '@prisma/client';
+import { RefreshTokenService } from './refresh-token/refresh-token.service';
+import { hashToken } from 'src/common/helpers/tokens/hash-token';
 import ms from 'ms';
+import { generateToken } from 'src/common/helpers/tokens/generate-token';
+import { MailService } from 'src/mail/mail.service';
+import { ActionTokenService } from './action-token/action-token.service';
 
 @Injectable()
 export class AuthService {
@@ -21,12 +23,22 @@ export class AuthService {
     private jwtService: JwtService,
     private configService: ConfigService,
     private refreshTokenService: RefreshTokenService,
+    private mailServise: MailService,
+    private actionTokenService: ActionTokenService,
   ) {}
 
   async register(registerDto: RegisterDto) {
     const user = await this.userService.createUser(registerDto);
 
-    return user;
+    const { rawToken } = await this.actionTokenService.createForUser(
+      user.id,
+      TokenType.EMAIL_VERIFY,
+    );
+    const frontendUrl = this.configService.get<string>('FRONTEND_URL');
+
+    const link = `${frontendUrl}/verify-email?token=${rawToken}`;
+    await this.mailServise.sendVarificationEmail(user.email, link);
+    return { message: 'Registration successful. Check your email to verify account.' };
   }
 
   async login(loginDto: LoginDto) {
@@ -42,8 +54,8 @@ export class AuthService {
     }
 
     const accessToken = await this.generateAccessToken(user.id, user.email, user.role);
-    const refreshToken = await this.generateRefreshToken();
-    const hashedRefreshedToken = await this.hashToken(refreshToken);
+    const refreshToken = await generateToken();
+    const hashedRefreshedToken = await hashToken(refreshToken);
     const expiresAt = this.getRefreshTokenExpiryDate();
 
     await this.refreshTokenService.rotate(user.id, hashedRefreshedToken, expiresAt);
@@ -71,7 +83,7 @@ export class AuthService {
   }
 
   async refreshTokens(refreshToken: string) {
-    const tokenHash = this.hashToken(refreshToken);
+    const tokenHash = hashToken(refreshToken);
 
     const stored = await this.refreshTokenService.getByToken(tokenHash);
     const user = await this.userService.getUserById(stored.userId);
@@ -80,8 +92,8 @@ export class AuthService {
 
     const newAccessToken = await this.generateAccessToken(user.id, user.email, user.role);
 
-    const newRefreshToken = this.generateRefreshToken();
-    const hashedRefreshedToken = this.hashToken(newRefreshToken);
+    const newRefreshToken = generateToken();
+    const hashedRefreshedToken = hashToken(newRefreshToken);
 
     const newExpiresAt = this.getRefreshTokenExpiryDate();
 
@@ -93,12 +105,42 @@ export class AuthService {
     };
   }
 
-  private generateRefreshToken() {
-    return randomBytes(64).toString('hex');
+  async forgotPassword(email: string) {
+    console.log(email);
+    const user = await this.userService.getUserByEmail(email);
+
+    if (!user) {
+      return { message: 'If an account exists with this email, a reset link has been sent' };
+    }
+
+    const { rawToken } = await this.actionTokenService.createForUser(
+      user.id,
+      TokenType.PASSWORD_RESET,
+    );
+    const frontendUrl = this.configService.get<string>('FRONTEND_URL');
+    const link = `${frontendUrl}/reset-password?token=${rawToken}`;
+
+    await this.mailServise.sendPasswordResetEmail(email, link);
+
+    return {
+      success: true,
+      message: 'If an account exists with this email, a reset link has been sent',
+    };
   }
 
-  private hashToken(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
+  async resetPassword(pass: string, rawToken: string) {
+    const token = await this.actionTokenService.consumeToken(rawToken);
+    await this.userService.updateUser(token.userId, { password: pass });
+
+    return { success: true, massage: 'Password reset is successful' };
+  }
+
+  async verifyEmail(rawToken: string) {
+    const token = await this.actionTokenService.consumeToken(rawToken);
+
+    await this.userService.markEmailVerified(token.userId);
+
+    return { success: true };
   }
 
   private getRefreshTokenExpiryDate(): Date {

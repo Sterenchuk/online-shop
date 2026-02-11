@@ -8,12 +8,16 @@ import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { RefreshJwtStrategy } from './strategies/refresh-jwt.strategy';
 import { UserModule } from '../user/user.module';
-import { RefreshTokenService } from './refresh-token.service';
-import { RefreshTokenRepository } from './refresh-token.repository';
+import { RefreshTokenService } from './refresh-token/refresh-token.service';
+import { RefreshTokenRepository } from './refresh-token/refresh-token.repository';
 import { DatabaseModule } from 'src/database/database.module';
+import { MailModule } from 'src/mail/mail.module';
+import { ActionTokenRepository } from './action-token/action-token.repository';
+import { ActionTokenService } from './action-token/action-token.service';
 
 @Module({
   imports: [
+    MailModule,
     DatabaseModule,
     ConfigModule,
     PassportModule,
@@ -27,6 +31,8 @@ import { DatabaseModule } from 'src/database/database.module';
     RefreshJwtStrategy,
     RefreshTokenService,
     RefreshTokenRepository,
+    ActionTokenRepository,
+    ActionTokenService,
   ],
   exports: [AuthService],
 })
