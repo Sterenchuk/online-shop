@@ -29,6 +29,8 @@ model Category {
   slug     String  @unique
   imageUrl String?
 
+  isValidated Boolean @default(false) 
+
   // Self-relation for the tree
   parentId String?
   parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
@@ -38,7 +40,7 @@ model Category {
 }
 
 model Product {
-  id        String    @id @default(uuid())
+  id        String    @id @default(uuid())  
   name      String    
   slug      String    @unique
   price     Int     //cents
