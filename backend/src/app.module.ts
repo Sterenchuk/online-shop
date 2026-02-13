@@ -7,6 +7,7 @@ import { MailModule } from './mail/mail.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ProductsModule } from './products/products.module';
 import { ProductImagesModule } from './product-images/product-images.module';
+import { ReviewsModule } from './reviews/reviews.module';
 
 @Module({
   imports: [
@@ -21,8 +22,7 @@ import { ProductImagesModule } from './product-images/product-images.module';
     CategoriesModule,
     ProductsModule,
     ProductImagesModule,
+    ReviewsModule,
   ],
-  controllers: [],
-  providers: [],
 })
 export class AppModule {}
