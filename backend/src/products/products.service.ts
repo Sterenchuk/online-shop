@@ -1,87 +1,137 @@
-import { Injectable } from '@nestjs/common';
-import { ProductsRepository } from './prodacts.repository';
-import { ProductImagesService } from 'src/product-images/product-images.service';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { ProductsRepository } from './products.repository';
 import { CreateProductDto } from './dto/create-product.dto';
+import { UpdateProductDto } from './dto/update-product.dto';
 import { createSlugFromName } from 'src/common/helpers/slug';
-import { FindManyProductsArgs } from 'src/products/types/find-many-prodacts.type';
-import { Prisma, ProductImage } from '@prisma/client';
-import { UpdateProductInput } from './types/update-product.type';
-import { ProductImageInput } from 'src/product-images/types/product-image.type';
-import { CreateProductImage } from 'src/product-images/types/cretate-product-image.type';
+import { FindManyProductsArgs } from './types/find-many-products.type';
 
 @Injectable()
 export class ProductsService {
-  constructor(
-    private repo: ProductsRepository,
-    private imageService: ProductImagesService,
-  ) {}
+  constructor(private readonly repo: ProductsRepository) {}
 
   async create(data: CreateProductDto) {
-    //AddRewies
     const { images, categoryId, ...productData } = data;
+
+    // Generate unique slug
     const baseSlug = await createSlugFromName(productData.name);
     let slug = baseSlug;
-    let i = 1;
+    let counter = 1;
 
     while (await this.repo.findBySlug(slug)) {
-      slug = `${baseSlug}-${i++}`;
+      slug = `${baseSlug}-${counter++}`;
     }
 
-    const product = await this.repo.create(categoryId, { ...productData, slug });
+    const product = await this.repo.create(categoryId, {
+      ...productData,
+      slug,
+    });
 
     if (images?.length) {
-      await this.imageService.addMany(product.id, images);
+      await this.addImages(product.id, images);
     }
 
-    return this.findByIdWithImages(product.id);
+    return this.repo.findByIdWithImages(product.id);
   }
 
   async findById(productId: string) {
-    return await this.repo.findByIdWithImages(productId);
-  }
+    const product = await this.repo.findByIdWithImages(productId);
 
-  async findByIdWithImages(productId: string) {
-    return await this.repo.findByIdWithImages(productId);
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    return product;
   }
 
   async findMany(filters: FindManyProductsArgs) {
-    let where: Prisma.ProductWhereInput = {};
-    if (filters.name) where.name = { contains: filters.name, mode: 'insensitive' };
+    const where: Prisma.ProductWhereInput = {};
 
-    if (filters.description)
-      where.description = { contains: filters.description, mode: 'insensitive' };
+    if (filters.name) {
+      where.name = { contains: filters.name, mode: 'insensitive' };
+    }
 
-    if (filters.categoryId) where.categoryId = filters.categoryId;
+    if (filters.description) {
+      where.description = {
+        contains: filters.description,
+        mode: 'insensitive',
+      };
+    }
+
+    if (filters.categoryId) {
+      where.categoryId = filters.categoryId;
+    }
 
     if (filters.priceMin || filters.priceMax) {
       where.price = {};
-      if (filters.priceMin) where.price.gte = filters.priceMin;
-      if (filters.priceMax) where.price.lte = filters.priceMax;
+
+      if (filters.priceMin) {
+        where.price.gte = filters.priceMin;
+      }
+
+      if (filters.priceMax) {
+        where.price.lte = filters.priceMax;
+      }
     }
-    return await this.repo.findMany(where);
+
+    return this.repo.findMany(where);
   }
-  a;
-  async update(productId: string, data: UpdateProductInput) {
+
+  async update(productId: string, data: UpdateProductDto) {
     const { images, ...productData } = data;
 
-    const productUpdated = await this.repo.update(productId, productData);
+    if (productData?.name) {
+      const baseSlug = await createSlugFromName(productData.name);
+      let slug = baseSlug;
+      let counter = 1;
 
-    if (images?.length) {
-      await this.imageService.updateMany(productUpdated.id, images);
+      while (await this.repo.findBySlug(slug)) {
+        slug = `${baseSlug}-${counter++}`;
+      }
+
+      await this.repo.update(productId, { ...productData, slug });
     }
 
-    return this.repo.findByIdWithImages(productUpdated.id);
+    await this.repo.update(productId, productData);
+
+    if (images?.length) {
+      await this.handleUpdateImages(productId, images);
+    }
+
+    return this.repo.findByIdWithImages(productId);
   }
 
   async delete(productId: string) {
-    return await this.repo.delete(productId);
+    return this.repo.delete(productId);
   }
 
-  async addImages(productId: string, images: CreateProductImage[]) {
-    return await this.imageService.addMany(productId, images);
+  async addImages(productId: string, images: any[]) {
+    const hasPrimary = images.some((img) => img.isPrimary);
+
+    if (hasPrimary) {
+      await this.repo.clearPrimary(productId);
+    }
+
+    await this.repo.addImages(productId, images);
+
+    return this.repo.findImagesByProductId(productId);
   }
 
   async deleteImage(imageId: string) {
-    return await this.imageService.remove(imageId);
+    return this.repo.deleteImage(imageId);
+  }
+
+  async setPrimaryImage(productId: string, imageId: string) {
+    return this.repo.setPrimary(productId, imageId);
+  }
+
+  private async handleUpdateImages(productId: string, images: any[]) {
+    for (const img of images) {
+      if (img.isPrimary === true) {
+        await this.repo.setPrimary(productId, img.id);
+      } else {
+        await this.repo.updateImage(img.id, img);
+      }
+    }
   }
 }
