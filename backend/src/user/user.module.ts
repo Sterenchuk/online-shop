@@ -6,13 +6,7 @@ import { UserRepository } from './user.repository';
 import { DatabaseModule } from 'src/database/database.module';
 
 @Module({
-  imports: [
-    DatabaseModule,
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: '../env',
-    }),
-  ],
+  imports: [DatabaseModule],
   providers: [UserService, UserRepository],
   controllers: [UserController],
   exports: [UserService],

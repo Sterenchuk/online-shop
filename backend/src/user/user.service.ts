@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { UserRepository } from './user.repository';
 import { Prisma } from '@prisma/client';
-import { hashPassword } from 'src/common/helpers/hash-password';
+import { hashPassword } from 'src/common/helpers/passwords/hash-password';
 
 @Injectable()
 export class UserService {
@@ -19,6 +19,12 @@ export class UserService {
     }
 
     return user;
+  }
+
+  async getUserByEmail(email: string) {
+    console.log(email);
+
+    return await this.repo.getByEmail(email);
   }
 
   async createUser(data: Prisma.UserCreateInput) {
@@ -42,5 +48,9 @@ export class UserService {
 
   async deleteUser(id: string) {
     return this.repo.delete(id);
+  }
+
+  async markEmailVerified(id: string) {
+    return await this.repo.markEmailVerified(id);
   }
 }

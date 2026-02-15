@@ -2,6 +2,12 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { UserModule } from './user/user.module';
 import { DatabaseModule } from './database/database.module';
+import { AuthModule } from './auth/auth.module';
+import { MailModule } from './mail/mail.module';
+import { CategoriesModule } from './categories/categories.module';
+import { ProductsModule } from './products/products.module';
+import { ReviewsModule } from './reviews/reviews.module';
+import { CartModule } from './cart/cart.module';
 
 @Module({
   imports: [
@@ -11,8 +17,12 @@ import { DatabaseModule } from './database/database.module';
       isGlobal: true,
       envFilePath: '../.env',
     }),
+    AuthModule,
+    MailModule,
+    CategoriesModule,
+    ProductsModule,
+    ReviewsModule,
+    CartModule,
   ],
-  controllers: [],
-  providers: [],
 })
 export class AppModule {}
