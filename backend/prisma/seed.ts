@@ -91,10 +91,11 @@ async function main() {
   const adminHashed = await argon2.hash(adminPassword);
 
   await prisma.user.upsert({
-    where: { email: 'admin@admin.com' },
+    where: { email: 'adminexample@example.com' },
     update: {},
     create: {
-      email: 'admin@admin.com',
+      email: 'adminexample@example.com',
+      isEmailVerified: true,
       name: 'admin',
       password: adminHashed,
       role: Role.ADMIN,
@@ -107,16 +108,17 @@ async function main() {
   const testHashed = await argon2.hash(testPassword);
 
   await prisma.user.upsert({
-    where: { email: 'test@test.com' },
+    where: { email: 'example@example.com' },
     update: {},
     create: {
-      email: 'test@test.com',
+      email: 'example@example.com',
+      isEmailVerified: true,
       name: 'user',
       password: testHashed,
       role: Role.USER,
     },
   });
-  console.log('✅ Test user created: test@test.com');
+  console.log('✅ Test user created: example@example.com');
 
   // Create products for Electronics > Phones
   const phonesProducts = [
@@ -381,10 +383,10 @@ async function main() {
 
   // Get users for reviews
   const testUser = await prisma.user.findUnique({
-    where: { email: 'test@test.com' },
+    where: { email: 'example@example.com' },
   });
   const adminUser = await prisma.user.findUnique({
-    where: { email: 'admin@admin.com' },
+    where: { email: 'adminexample@example.com' },
   });
 
   // Create reviews (note: each user can only review a product once due to @@unique([userId, productId]))
