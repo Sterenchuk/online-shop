@@ -2,11 +2,10 @@ import { Module } from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { ProductsController } from './products.controller';
 import { DatabaseModule } from 'src/database/database.module';
-import { ProductImagesModule } from 'src/product-images/product-images.module';
-import { ProductsRepository } from './prodacts.repository';
+import { ProductsRepository } from './products.repository';
 
 @Module({
-  imports: [DatabaseModule, ProductImagesModule],
+  imports: [DatabaseModule],
   providers: [ProductsService, ProductsRepository],
   controllers: [ProductsController],
 })
