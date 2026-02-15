@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { UserService } from 'src/user/user.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -47,8 +47,11 @@ export class AuthService {
       throw new InvalidCredentialsException();
     }
 
+    if (!user.isEmailVerified) {
+      throw new ForbiddenException('Email is not verified');
+    }
+
     const isPasswordValid = await verifyPassword(loginDto.password, user.password);
-    console.log(isPasswordValid);
     if (!isPasswordValid) {
       throw new InvalidCredentialsException();
     }
