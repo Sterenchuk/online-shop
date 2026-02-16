@@ -22,7 +22,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { FindManyProductsDto } from './dto/find-many-products.dto';
 import { UUIDValidationPipe } from 'src/common/pipes/uuid-validation.pipe';
 import type { IResponse } from 'src/common/interfaces/general.response';
-import { CreateProductImageDto } from 'src/product-images/dto/create-product-image.dto';
+import { CreateProductImageDto } from 'src/products/dto/create-product-image.dto';
 
 @ApiTags('products')
 @UseGuards(JwtAuthGuard)
