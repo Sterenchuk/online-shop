@@ -1,4 +1,4 @@
-import { ProductImageInput } from 'src/product-images/types/product-image.type';
+import { ProductImageInput } from 'src/products/types/product-image.type';
 
 export type CreateProductInput = {
   name: string;
