@@ -35,13 +35,17 @@ export class ProductsService {
   }
 
   async findById(productId: string) {
-    const product = await this.repo.findByIdWithImages(productId);
+    const product = await this.repo.findById(productId);
 
     if (!product) {
       throw new NotFoundException('Product not found');
     }
 
     return product;
+  }
+
+  async findByIdWithImages(productId: string) {
+    return await this.repo.findByIdWithImages(productId);
   }
 
   async findMany(filters: FindManyProductsArgs) {

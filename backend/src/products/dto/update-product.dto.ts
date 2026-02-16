@@ -3,7 +3,7 @@ import { CreateProductDto } from './create-product.dto';
 import { IsArray, IsOptional, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { UpdateProductImageDto } from 'src/product-images/dto/update-product-image.dto';
+import { UpdateProductImageDto } from 'src/products/dto/update-product-image.dto';
 
 export class UpdateProductDto extends PartialType(OmitType(CreateProductDto, ['images'] as const)) {
   @ApiPropertyOptional({
