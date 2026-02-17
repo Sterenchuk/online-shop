@@ -38,10 +38,15 @@ export class ProductsRepository {
     });
   }
 
-  findMany(where: Prisma.ProductWhereInput) {
+  findMany(
+    where: Prisma.ProductWhereInput,
+    orderBy?: Prisma.ProductOrderByWithRelationInput,
+    take?: number,
+  ) {
     return this.db.product.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: orderBy || { createdAt: 'desc' },
+      ...(take && { take }),
       include: {
         images: {
           where: { isPrimary: true },
