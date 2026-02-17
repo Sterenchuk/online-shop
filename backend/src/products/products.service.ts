@@ -81,6 +81,32 @@ export class ProductsService {
     return this.repo.findMany(where);
   }
 
+  async getBestSellers(limit: number = 10, categoryId?: string) {
+    const where: Prisma.ProductWhereInput = {};
+
+    if (categoryId) {
+      where.categoryId = categoryId;
+    }
+
+    return this.repo.findMany(where, { salesCount: 'desc' }, limit);
+  }
+
+  async getTopRated(limit: number = 10, categoryId?: string, minReviews: number = 5) {
+    const where: Prisma.ProductWhereInput = {
+      reviewCount: { gte: minReviews },
+    };
+
+    if (categoryId) {
+      where.categoryId = categoryId;
+    }
+
+    return this.repo.findMany(where, { averageRating: 'desc' }, limit);
+  }
+
+  async getFeatured(limit: number = 10) {
+    return this.repo.findMany({ isFeatured: true }, undefined, limit);
+  }
+
   async update(productId: string, data: UpdateProductDto) {
     const { images, ...productData } = data;
 

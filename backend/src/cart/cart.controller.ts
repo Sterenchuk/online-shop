@@ -68,7 +68,6 @@ export class CartController {
   @ApiBody({ type: UpdateItemDto })
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
   async updateItem(
-    @CurrentUser('id', UUIDValidationPipe) userId: string,
     @Param('itemId', UUIDValidationPipe) itemId: string,
     @Body() dto: UpdateItemDto,
   ): Promise<IResponse<any>> {

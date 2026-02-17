@@ -33,6 +33,7 @@ export class CartService {
   }
 
   async updateItem(cartItemId: string, quantityChange: number) {
+    console.log(cartItemId);
     const item = await this.repo.getItemById(cartItemId);
 
     if (!item) throw new NotFoundException('Cart item not found');

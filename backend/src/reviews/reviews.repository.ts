@@ -38,6 +38,22 @@ export class ReviewsRepository {
   }
 
   delete(reviewId: string) {
-    this.db.review.delete({ where: { id: reviewId } });
+    return this.db.review.delete({ where: { id: reviewId } });
+  }
+
+  async updateProductRating(productId: string) {
+    const stats = await this.db.review.aggregate({
+      where: { productId },
+      _avg: { rating: true },
+      _count: true,
+    });
+
+    await this.db.product.update({
+      where: { id: productId },
+      data: {
+        averageRating: stats._avg.rating || 0,
+        reviewCount: stats._count,
+      },
+    });
   }
 }
