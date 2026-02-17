@@ -15,6 +15,9 @@ export class UserRepository {
   findById(id: string) {
     return this.db.user.findUnique({ where: { id }, select: SELECT_USER_FUILDS });
   }
+  getByIdWithPassword(id: string) {
+    return this.db.user.findUnique({ where: { id } });
+  }
 
   getByEmail(email: string) {
     return this.db.user.findUnique({ where: { email } });

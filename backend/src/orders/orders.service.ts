@@ -157,11 +157,9 @@ export class OrdersService {
 
     if (order.status !== OrderStatus.PENDING) throw new BadRequestException('Order is not pending');
 
-    const paymentIntent = await this.stripeService.createPaymentIntent(
-      order.totalAmount,
-      'usd',
-      { orderId: order.id }, // Pass orderId in metadata
-    );
+    const paymentIntent = await this.stripeService.createPaymentIntent(order.totalAmount, 'usd', {
+      orderId: order.id,
+    });
 
     return {
       clientSecret: paymentIntent.client_secret,

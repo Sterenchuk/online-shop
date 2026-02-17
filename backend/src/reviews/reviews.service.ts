@@ -38,7 +38,6 @@ export class ReviewsService {
 
     const updatedReview = await this.repo.update(reviewId, data);
 
-    // Recalculate rating if rating was updated
     if (data.rating !== undefined) {
       await this.recalculateProductRating(review.productId);
     }

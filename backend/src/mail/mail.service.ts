@@ -18,7 +18,7 @@ export class MailService {
     const html = `
       <h2>Verify your email</h2>
       <p>Click the link below to verify your email:</p>
-      <a href="${link}">${link}</a>
+      <a href="${link}">Verify</a>
       <p>This link expires in 30 minutes.</p>`;
     await this.transporter.sendMail({
       from: '"My-shop" <no-reply@myshop.com>',
@@ -32,7 +32,7 @@ export class MailService {
     const html = `
       <h2>Reset your password</h2>
       <p>Click the link below to reset your password:</p>
-      <a href="${link}">${link}</a>
+      <a href="${link}">Reset password</a>
       <p>This link expires in 30 minutes.</p>`;
 
     await this.transporter.sendMail({

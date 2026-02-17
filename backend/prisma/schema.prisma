@@ -16,11 +16,13 @@ model User {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  refreshToken RefreshToken?
-  actionTokens ActionToken[]
-  cart         Cart?
-  reviews      Review[]
-  orders       Order[]
+  refreshToken     RefreshToken?
+  actionTokens     ActionToken[]
+  cart             Cart?
+  reviews          Review[]
+  orders           Order[]
+  paymentMethods   PaymentMethod[]
+  shippingAddresses ShippingAddress[]
 }
 
 model Category {
@@ -40,16 +42,17 @@ model Category {
 }
 
 model Product {
-  id        String    @id @default(uuid())  
-  name      String    
-  slug      String    @unique
-  price     Int     //cents
-  stock     Int       @default(0)
-  isFeatured  Boolean @default(false)
+  id          String    @id @default(uuid())  
+  name        String    
+  slug        String    @unique
+  price       Int       // cents
+  stock       Int       @default(0)
+  isFeatured  Boolean   @default(false)
   description String
-  salesCount  Int     @default(0)
 
-  averageRating Decimal? @default(0) @db.Decimal(3, 2) 
+  // Performance optimization fields
+  salesCount    Int      @default(0)
+  averageRating Decimal? @default(0) @db.Decimal(3, 2)
   reviewCount   Int      @default(0)
 
   categoryId String
@@ -63,11 +66,13 @@ model Product {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([salesCount])     
-  @@index([averageRating])  
+  // Indexes for performance
+  @@index([name])
+  @@index([salesCount])
+  @@index([averageRating])
   @@index([categoryId, salesCount])
+  @@index([categoryId, averageRating])
 } 
-
 
 model ProductImage {
   id        String  @id @default(uuid())
@@ -122,7 +127,6 @@ model Order {
   status      OrderStatus @default(PENDING)
   totalAmount Int         // cents
 
-  // Shipping info snapshotted at checkout time
   fullName    String
   address     String
   city        String
@@ -141,13 +145,46 @@ model OrderItem {
   orderId   String
   productId String
 
-  // Snapshot — if product changes later, order stays correct
   productName String
   unitPrice   Int
   quantity    Int
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id])
+}
+
+model PaymentMethod {
+  id                     String   @id @default(uuid())
+  userId                 String
+  last4                  String   
+  brand                  String   
+  expiryMonth            Int
+  expiryYear             Int
+  stripePaymentMethodId  String   @unique 
+  isDefault              Boolean  @default(false)
+  createdAt              DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ShippingAddress {
+  id         String   @id @default(uuid())
+  userId     String
+  label      String  
+  fullName   String
+  address    String
+  city       String
+  country    String
+  postalCode String
+  phone      String?
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model RefreshToken {

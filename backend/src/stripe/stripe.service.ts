@@ -24,6 +24,14 @@ export class StripeService {
     return this.stripe.paymentIntents.retrieve(id);
   }
 
+  async retrievePaymentMethod(id: string) {
+    return this.stripe.paymentMethods.retrieve(id);
+  }
+
+  async detachPaymentMethod(id: string) {
+    return this.stripe.paymentMethods.detach(id);
+  }
+
   constructEvent(rawBody: Buffer | string, signature: string): Stripe.Event {
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
     if (!webhookSecret) {

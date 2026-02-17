@@ -1,8 +1,8 @@
 {
-  "name": "backend",
-  "version": "0.0.1",
-  "description": "",
-  "author": "",
+  "name": "shop-backend",
+  "version": "1.0.0",
+  "description": "Project created in ONIX interndhip",
+  "author": "Sterenchuk Oleksandr",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {

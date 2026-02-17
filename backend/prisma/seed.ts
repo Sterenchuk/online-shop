@@ -90,14 +90,15 @@ async function main() {
   const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
   const adminHashed = await argon2.hash(adminPassword);
 
-  await prisma.user.upsert({
+  const adminUser = await prisma.user.upsert({
     where: { email: 'admin@admin.com' },
     update: {},
     create: {
       email: 'admin@admin.com',
-      name: 'admin',
+      name: 'Admin User',
       password: adminHashed,
       role: Role.ADMIN,
+      isEmailVerified: true,
     },
   });
   console.log('✅ Admin user created: admin@admin.com');
@@ -106,14 +107,15 @@ async function main() {
   const testPassword = process.env.TEST_USER_PASSWORD || 'test123';
   const testHashed = await argon2.hash(testPassword);
 
-  await prisma.user.upsert({
+  const testUser = await prisma.user.upsert({
     where: { email: 'test@test.com' },
     update: {},
     create: {
       email: 'test@test.com',
-      name: 'user',
+      name: 'Test User',
       password: testHashed,
       role: Role.USER,
+      isEmailVerified: true,
     },
   });
   console.log('✅ Test user created: test@test.com');
@@ -122,19 +124,19 @@ async function main() {
   const phonesProducts = [
     {
       name: 'iPhone 15 Pro',
-      price: 99900, // $999.00
+      price: 99900,
       stock: 50,
       isFeatured: true,
       description:
         'The latest iPhone with A17 Pro chip, titanium design, and advanced camera system. Features a 6.1-inch Super Retina XDR display.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800',
+          url: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
         },
         {
-          url: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=800',
+          url: 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=600&h=600&fit=crop&sat=-100',
           position: 1,
           isPrimary: false,
         },
@@ -142,19 +144,19 @@ async function main() {
     },
     {
       name: 'Samsung Galaxy S24 Ultra',
-      price: 119900, // $1199.00
+      price: 119900,
       stock: 35,
       isFeatured: true,
       description:
         'Premium Android smartphone with S Pen, 200MP camera, and AI-powered features. 6.8-inch Dynamic AMOLED display.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=800',
+          url: 'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
         },
         {
-          url: 'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=800',
+          url: 'https://images.unsplash.com/photo-1610945415295-d9bbf067e59c?w=600&h=600&fit=crop&hue=180',
           position: 1,
           isPrimary: false,
         },
@@ -162,61 +164,46 @@ async function main() {
     },
     {
       name: 'Google Pixel 8 Pro',
-      price: 89900, // $899.00
+      price: 89900,
       stock: 42,
       isFeatured: false,
       description:
         'Google flagship phone with Tensor G3 chip, exceptional camera AI, and pure Android experience. 6.7-inch LTPO OLED display.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800',
+          url: 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
-        },
-        {
-          url: 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=800',
-          position: 1,
-          isPrimary: false,
         },
       ],
     },
     {
       name: 'OnePlus 12',
-      price: 79900, // $799.00
+      price: 79900,
       stock: 60,
       isFeatured: false,
       description:
         'Flagship killer with Snapdragon 8 Gen 3, 100W fast charging, and Hasselblad camera. 6.82-inch AMOLED display with 120Hz.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
+          url: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
-        },
-        {
-          url: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800',
-          position: 1,
-          isPrimary: false,
         },
       ],
     },
     {
       name: 'Xiaomi 14 Pro',
-      price: 69900, // $699.00
+      price: 69900,
       stock: 55,
       isFeatured: false,
       description:
         'High-performance smartphone with Leica optics, Snapdragon 8 Gen 3, and premium build. 6.73-inch AMOLED screen.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1592286927505-b6e1b4cb0b8d?w=800',
+          url: 'https://images.unsplash.com/photo-1592286927505-b6e1b4cb0b8d?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
-        },
-        {
-          url: 'https://images.unsplash.com/photo-1592286927505-b6e1b4cb0b8d?w=800',
-          position: 1,
-          isPrimary: false,
         },
       ],
     },
@@ -247,19 +234,19 @@ async function main() {
   const shoesProducts = [
     {
       name: 'Nike Air Max 90',
-      price: 12999, // $129.99
+      price: 12999,
       stock: 100,
       isFeatured: true,
       description:
         'Classic Nike sneakers with iconic Air cushioning and retro design. Perfect for everyday wear with premium leather and mesh upper.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800',
+          url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
         },
         {
-          url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=800',
+          url: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&h=600&fit=crop&hue=40',
           position: 1,
           isPrimary: false,
         },
@@ -267,81 +254,61 @@ async function main() {
     },
     {
       name: 'Adidas Ultraboost 23',
-      price: 18999, // $189.99
+      price: 18999,
       stock: 75,
       isFeatured: true,
       description:
         'Premium running shoes with responsive Boost cushioning and Primeknit upper. Energy-returning comfort for all-day wear.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1608231387042-66d1773070a5?w=800',
+          url: 'https://images.unsplash.com/photo-1608231387042-66d1773070a5?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
-        },
-        {
-          url: 'https://images.unsplash.com/photo-1608231387042-66d1773070a5?w=800',
-          position: 1,
-          isPrimary: false,
         },
       ],
     },
     {
       name: 'Converse Chuck Taylor All Star',
-      price: 5999, // $59.99
+      price: 5999,
       stock: 150,
       isFeatured: false,
       description:
         'Timeless canvas sneakers with iconic design. Versatile and comfortable for casual everyday style.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1607522370275-f14206abe5d3?w=800',
+          url: 'https://images.unsplash.com/photo-1607522370275-f14206abe5d3?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
-        },
-        {
-          url: 'https://images.unsplash.com/photo-1607522370275-f14206abe5d3?w=800',
-          position: 1,
-          isPrimary: false,
         },
       ],
     },
     {
       name: 'Vans Old Skool',
-      price: 6999, // $69.99
+      price: 6999,
       stock: 120,
       isFeatured: false,
       description:
         'Skate shoes with signature side stripe and durable suede/canvas construction. Classic style meets skateboarding heritage.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?w=800',
+          url: 'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
-        },
-        {
-          url: 'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?w=800',
-          position: 1,
-          isPrimary: false,
         },
       ],
     },
     {
       name: 'New Balance 574',
-      price: 8999, // $89.99
+      price: 8999,
       stock: 90,
       isFeatured: false,
       description:
         'Retro-inspired sneakers with ENCAP cushioning technology. Comfortable lifestyle shoes with suede and mesh upper.',
       images: [
         {
-          url: 'https://images.unsplash.com/photo-1539185441755-769473a23570?w=800',
+          url: 'https://images.unsplash.com/photo-1539185441755-769473a23570?w=600&h=600&fit=crop',
           position: 0,
           isPrimary: true,
-        },
-        {
-          url: 'https://images.unsplash.com/photo-1539185441755-769473a23570?w=800',
-          position: 1,
-          isPrimary: false,
         },
       ],
     },
@@ -379,15 +346,7 @@ async function main() {
     where: { slug: createSlug('Google Pixel 8 Pro') },
   });
 
-  // Get users for reviews
-  const testUser = await prisma.user.findUnique({
-    where: { email: 'test@test.com' },
-  });
-  const adminUser = await prisma.user.findUnique({
-    where: { email: 'admin@admin.com' },
-  });
-
-  // Create reviews (note: each user can only review a product once due to @@unique([userId, productId]))
+  // Create reviews
   if (iphone && testUser) {
     await prisma.review.upsert({
       where: { userId_productId: { userId: testUser.id, productId: iphone.id } },
@@ -478,6 +437,51 @@ async function main() {
     console.log('  ⭐ Created review for Google Pixel 8 Pro (admin user)');
   }
 
+  await prisma.paymentMethod.updateMany({
+    where: { userId: testUser.id },
+    data: { isDefault: false },
+  });
+
+  await prisma.paymentMethod.upsert({
+    where: {
+      stripePaymentMethodId: 'pm_test_success',
+    },
+    update: {},
+    create: {
+      userId: testUser.id,
+      last4: process.env.TEST_SUCCESS_CARD?.slice(-4) || '4242',
+      brand: 'visa',
+      expiryMonth: 12,
+      expiryYear: 2030,
+      stripePaymentMethodId: 'pm_test_success',
+      isDefault: true,
+    },
+  });
+
+  const existingAddress = await prisma.shippingAddress.findFirst({
+    where: {
+      userId: testUser.id,
+      label: 'Home',
+    },
+  });
+
+  if (!existingAddress) {
+    await prisma.shippingAddress.create({
+      data: {
+        userId: testUser.id,
+        label: 'Home',
+        fullName: 'Test User',
+        address: '123 Test Street',
+        city: 'Kyiv',
+        country: 'Ukraine',
+        postalCode: '01001',
+        phone: '+380991112233',
+        isDefault: true,
+      },
+    });
+  }
+
+  console.log('  🚚 Created shipping address for test user');
   console.log('✅ Database seeded successfully!');
 }
 
