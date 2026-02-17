@@ -1,7 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { UserRepository } from './user.repository';
 import { Prisma } from '@prisma/client';
 import { hashPassword } from 'src/common/helpers/passwords/hash-password';
+import { verifyPassword } from 'src/common/helpers/passwords/verify-password';
 
 @Injectable()
 export class UserService {
@@ -44,6 +45,38 @@ export class UserService {
     }
 
     return this.repo.update(id, updateData);
+  }
+
+  async updateProfile(id: string, data: { name?: string; email?: string }) {
+    if (data.email) {
+      const existing = await this.repo.getByEmail(data.email);
+      if (existing && existing.id !== id) {
+        throw new BadRequestException('Email is already in use');
+      }
+      return this.repo.update(id, { ...data, isEmailVerified: false });
+    }
+
+    return this.repo.update(id, data);
+  }
+
+  async changePassword(id: string, currentPassword: string, newPassword: string) {
+    const user = await this.repo.getByIdWithPassword(id);
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const isValid = await verifyPassword(currentPassword, user.password);
+    if (!isValid) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    if (newPassword.length < 8) {
+      throw new BadRequestException('Password must be at least 8 characters');
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+    await this.repo.update(id, { password: hashedPassword });
   }
 
   async deleteUser(id: string) {

@@ -15,6 +15,7 @@ import ms from 'ms';
 import { generateToken } from 'src/common/helpers/tokens/generate-token';
 import { MailService } from 'src/mail/mail.service';
 import { ActionTokenService } from './action-token/action-token.service';
+import type { Response } from 'express';
 
 @Injectable()
 export class AuthService {
@@ -34,7 +35,7 @@ export class AuthService {
       user.id,
       TokenType.EMAIL_VERIFY,
     );
-    const frontendUrl = this.configService.get<string>('FRONTEND_URL');
+    const frontendUrl = this.configService.get<string>('CLIENT_URL');
 
     const link = `${frontendUrl}/verify-email?token=${rawToken}`;
     await this.mailServise.sendVarificationEmail(user.email, link);
@@ -57,32 +58,11 @@ export class AuthService {
     }
 
     const accessToken = await this.generateAccessToken(user.id, user.email, user.role);
-    const refreshToken = await generateToken();
-    const hashedRefreshedToken = await hashToken(refreshToken);
-    const expiresAt = this.getRefreshTokenExpiryDate();
+    const { refreshToken, expiresAt } = await this.generateRefreshToken();
 
-    await this.refreshTokenService.rotate(user.id, hashedRefreshedToken, expiresAt);
+    await this.refreshTokenService.rotate(user.id, hashToken(refreshToken), expiresAt);
+
     return { accessToken, refreshToken };
-  }
-
-  private async generateAccessToken(userId: string, email: string, role: Role) {
-    const payload: JwtPayload = {
-      sub: userId,
-      email,
-      role,
-    };
-
-    const accessSecret = this.configService.get<string>('JWT_ACCESS_SECRET');
-    const accessExp = this.configService.get<string>('JWT_ACCESS_EXPIRATION');
-
-    if (!accessSecret || !accessExp) {
-      throw new Error('JWT access config missing');
-    }
-
-    return this.jwtService.signAsync(payload, {
-      secret: accessSecret as StringValue,
-      expiresIn: accessExp as StringValue,
-    });
   }
 
   async refreshTokens(refreshToken: string) {
@@ -109,7 +89,6 @@ export class AuthService {
   }
 
   async forgotPassword(email: string) {
-    console.log(email);
     const user = await this.userService.getUserByEmail(email);
 
     if (!user) {
@@ -120,8 +99,8 @@ export class AuthService {
       user.id,
       TokenType.PASSWORD_RESET,
     );
-    const frontendUrl = this.configService.get<string>('FRONTEND_URL');
-    const link = `${frontendUrl}/reset-password?token=${rawToken}`;
+    const frontendUrl = this.configService.get<string>('CLIENT_URL');
+    const link = `${frontendUrl}/auth/reset-password?token=${rawToken}`;
 
     await this.mailServise.sendPasswordResetEmail(email, link);
 
@@ -143,7 +122,43 @@ export class AuthService {
 
     await this.userService.markEmailVerified(token.userId);
 
-    return { success: true };
+    const user = await this.userService.getUserById(token.userId);
+
+    const accessToken = await this.generateAccessToken(user.id, user.email, user.role);
+    const { refreshToken, expiresAt } = await this.generateRefreshToken();
+
+    await this.refreshTokenService.rotate(user.id, hashToken(refreshToken), expiresAt);
+
+    return {
+      accessToken,
+      refreshToken,
+    };
+  }
+
+  private async generateAccessToken(userId: string, email: string, role: Role) {
+    const payload: JwtPayload = {
+      sub: userId,
+      email,
+      role,
+    };
+
+    const accessSecret = this.configService.get<string>('JWT_ACCESS_SECRET');
+    const accessExp = this.configService.get<string>('JWT_ACCESS_EXPIRATION');
+
+    if (!accessSecret || !accessExp) {
+      throw new Error('JWT access config missing');
+    }
+
+    return this.jwtService.signAsync(payload, {
+      secret: accessSecret as StringValue,
+      expiresIn: accessExp as StringValue,
+    });
+  }
+
+  private async generateRefreshToken() {
+    const refreshToken = generateToken();
+    const expiresAt = this.getRefreshTokenExpiryDate();
+    return { refreshToken, expiresAt };
   }
 
   private getRefreshTokenExpiryDate(): Date {

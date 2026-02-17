@@ -9,6 +9,7 @@ import {
   UsePipes,
   ValidationPipe,
   HttpCode,
+  UseGuards,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -17,7 +18,12 @@ import { UUIDValidationPipe } from '../common/pipes/uuid-validation.pipe';
 import { ApiTags, ApiOperation, ApiParam, ApiBody } from '@nestjs/swagger';
 import type { IResponse } from '../common/interfaces/general.response';
 import { SafeUser } from './entities/user.entity';
+import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ChangePasswordDto } from './dto/cnahge-password.dto';
 
+@UseGuards(JwtAuthGuard)
 @ApiTags('users')
 @Controller('users')
 export class UserController {
@@ -66,5 +72,36 @@ export class UserController {
   async deleteUser(@Param('id', UUIDValidationPipe) id: string): Promise<IResponse<null>> {
     await this.userService.deleteUser(id);
     return { data: null, success: true, message: 'User deleted successfully' };
+  }
+
+  @Get('profile')
+  @ApiOperation({ summary: 'Get current user profile' })
+  async getProfile(@CurrentUser('id', UUIDValidationPipe) userId: string): Promise<IResponse<any>> {
+    const user = await this.userService.getUserById(userId);
+    return { data: user, success: true };
+  }
+
+  @Put('profile')
+  @ApiOperation({ summary: 'Update user profile (name, email)' })
+  @ApiBody({ type: UpdateProfileDto })
+  @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+  async updateProfile(
+    @CurrentUser('id', UUIDValidationPipe) userId: string,
+    @Body() dto: UpdateProfileDto,
+  ): Promise<IResponse<any>> {
+    const user = await this.userService.updateProfile(userId, dto);
+    return { data: user, success: true, message: 'Profile updated successfully' };
+  }
+
+  @Put('password')
+  @ApiOperation({ summary: 'Change password' })
+  @ApiBody({ type: ChangePasswordDto })
+  @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+  async changePassword(
+    @CurrentUser('id', UUIDValidationPipe) userId: string,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<IResponse<null>> {
+    await this.userService.changePassword(userId, dto.currentPassword, dto.newPassword);
+    return { data: null, success: true, message: 'Password changed successfully' };
   }
 }
