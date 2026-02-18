@@ -1,0 +1,48 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap");
+@import "tailwindcss";
+
+:root {
+  --bg: #0d0d0d;
+  --bg-card: #161616;
+  --bg-input: #1e1e1e;
+  --border: #2a2a2a;
+  --border-focus: #c8a96e;
+  --accent: #c8a96e;
+  --accent-dim: #a0864f;
+  --text: #f0ede8;
+  --text-muted: #7a7570;
+  --danger: #e05c5c;
+  --success: #5cba8a;
+
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "DM Sans", sans-serif;
+
+  --radius-sm: 6px;
+  --radius: 12px;
+  --radius-lg: 20px;
+
+  --transition: 200ms ease;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --font-sans: var(--font-body);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 400;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}

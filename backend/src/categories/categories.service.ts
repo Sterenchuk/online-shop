@@ -3,6 +3,8 @@ import { CreateCategoryDto } from './dto/create-category.dto';
 import { createSlugFromName } from 'src/common/helpers/slug';
 import { CategoriesRepository } from './categories.repositoty';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { Prisma } from '@prisma/client';
+
 @Injectable()
 export class CategoriesService {
   constructor(private repo: CategoriesRepository) {}
@@ -27,8 +29,20 @@ export class CategoriesService {
     return this.repo.getById(categoryId);
   }
 
-  async findByName(name: string, number: number = 1) {
-    return this.repo.findByName(name, number);
+  findChildren(categoryId: string) {
+    return this.repo.findChildren(categoryId);
+  }
+
+  async findMany(parentId?: string, limit?: number) {
+    const where: Prisma.CategoryWhereInput = {};
+
+    if (parentId) {
+      where.parentId = parentId;
+    } else {
+      where.parentId = null;
+    }
+
+    return this.repo.findMany(where, limit);
   }
 
   async update(categoryId: string, dto: UpdateCategoryDto) {
@@ -37,10 +51,10 @@ export class CategoriesService {
     });
   }
 
-  //TODO implement for users submits
+  // TODO implement for users submits
   async verifyCategory(categoryId: string) {}
 
-  async delete(cateforyId: string) {
-    return this.repo.delete(cateforyId);
+  async delete(categoryId: string) {
+    return this.repo.delete(categoryId);
   }
 }

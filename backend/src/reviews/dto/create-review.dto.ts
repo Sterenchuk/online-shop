@@ -1,10 +1,20 @@
-import { IsString, IsUUID, MaxLength, MinLength, IsInt, Max, Min } from 'class-validator';
+import {
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+  IsInt,
+  Max,
+  Min,
+  IsOptional,
+} from 'class-validator';
 
 export class CreateReviewDto {
   @IsString()
   @MinLength(2)
   @MaxLength(100)
-  title: string;
+  @IsOptional()
+  title?: string;
 
   @IsString()
   @MinLength(2)
