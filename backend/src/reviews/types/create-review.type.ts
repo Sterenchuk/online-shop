@@ -1,6 +1,6 @@
 export type CreateReviewInput = {
   productId: string;
   rating: number;
-  title: string;
+  title?: string;
   body: string;
 };

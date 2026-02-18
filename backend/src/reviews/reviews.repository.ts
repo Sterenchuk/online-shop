@@ -22,12 +22,41 @@ export class ReviewsRepository {
     return this.db.review.findUnique({ where: { id: reviewId } });
   }
 
-  getManyReviewsByUserId(userId: string) {
-    return this.db.review.findMany({ where: { userId } });
+  getManyReviewsByProductId(productId: string) {
+    return this.db.review.findMany({
+      where: { productId },
+      select: {
+        id: true,
+        userId: true,
+        rating: true,
+        body: true,
+        createdAt: true,
+        user: {
+          select: {
+            name: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
-  getManyReviewsByproductId(productId: string) {
-    return this.db.review.findMany({ where: { productId } });
+  getManyReviewsByUserId(userId: string) {
+    return this.db.review.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        rating: true,
+        body: true,
+        createdAt: true,
+        user: {
+          select: {
+            name: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   update(reviewId: string, data: UpdateReviewInput) {

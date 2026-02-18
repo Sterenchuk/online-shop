@@ -26,7 +26,7 @@ export class ReviewsService {
   }
 
   async findByProductId(productId: string) {
-    return await this.repo.getManyReviewsByproductId(productId);
+    return await this.repo.getManyReviewsByProductId(productId);
   }
 
   async update(reviewId: string, userId: string, data: UpdateReviewInput) {

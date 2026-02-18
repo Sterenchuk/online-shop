@@ -33,7 +33,14 @@ export class ProductsController {
   @Get()
   @ApiOperation({ summary: 'Get many products' })
   async getMany(@Query() dto: FindManyProductsDto): Promise<IResponse<any>> {
-    const products = await this.productsService.findMany(dto);
+    const products = await this.productsService.findMany({
+      ...dto,
+      sortBy: dto.sortBy || 'salesCount',
+      sortOrder: dto.sortOrder || 'desc',
+      minSalesCount: dto.minSalesCount || 0,
+      minRating: dto.minRating || 0,
+    });
+
     return { data: products, success: true };
   }
 
