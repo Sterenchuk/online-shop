@@ -940,3 +940,28 @@
   border-radius: 6px;
   margin-bottom: 24px;
 }
+
+.userMenuOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.userMenuBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cartIcon {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}

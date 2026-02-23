@@ -34,7 +34,7 @@ export default function LoginPage() {
   return (
     <div className={auth.card}>
       <Link href="/" className={auth.logo}>
-        Aurum.
+        NoNEx.
       </Link>
 
       <h1 className={auth.title}>Welcome back</h1>

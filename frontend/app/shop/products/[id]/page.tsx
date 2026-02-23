@@ -35,7 +35,6 @@ export default function ProductDetailPage() {
   const [cartLoading, setCartLoading] = useState(false);
   const [cartSuccess, setCartSuccess] = useState(false);
 
-  // Review form — shared for both new and edit
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewHover, setReviewHover] = useState(0);
   const [reviewBody, setReviewBody] = useState("");
@@ -49,7 +48,7 @@ export default function ProductDetailPage() {
   useEffect(() => {
     fetchProduct();
     fetchReviews();
-  }, [params.id]);
+  }, []);
 
   useEffect(() => {
     getCurrentUser().then(setCurrentUser);
@@ -88,7 +87,6 @@ export default function ProductDetailPage() {
   const myReview = currentUser
     ? (reviews.find((r) => r.userId === currentUser.id) ?? null)
     : null;
-  console.log(reviews, myReview);
   const handleAddToCart = async () => {
     if (!product) return;
     try {
@@ -116,7 +114,6 @@ export default function ProductDetailPage() {
     setReviewBody(review.body);
     setReviewError(null);
     setShowReviewForm(true);
-    // Scroll to form
     setTimeout(() => {
       document
         .getElementById("review-form")
@@ -140,13 +137,11 @@ export default function ProductDetailPage() {
 
       let response;
       if (editingReviewId) {
-        // NOTE: adjust endpoint if yours differs — e.g. PATCH /reviews/:id
         response = await apiPut(`/reviews/${editingReviewId}`, {
           rating: reviewRating,
           body: reviewBody,
         });
       } else {
-        // NOTE: adjust endpoint if yours differs — e.g. POST /products/:id/reviews
         response = await apiPost("/reviews", {
           productId: product.id,
           rating: reviewRating,
@@ -172,11 +167,8 @@ export default function ProductDetailPage() {
   const handleDeleteReview = async (reviewId: string) => {
     try {
       setDeletingReviewId(reviewId);
-      // NOTE: adjust endpoint if yours differs — e.g. DELETE /reviews/:id
       const response = await apiDelete(`/reviews/${reviewId}`);
-      if (response.success) {
-        fetchReviews();
-      }
+      fetchReviews();
     } catch (error) {
       console.error("Failed to delete review:", error);
     } finally {
@@ -259,7 +251,7 @@ export default function ProductDetailPage() {
     <div className={styles.pageWrapper}>
       <header className={styles.pageHeader}>
         <Link href="/shop" className={styles.logo}>
-          Aurum.
+          NoNEx.
         </Link>
         <Link href="/shop" className={styles.backLink}>
           ← Back to Shop

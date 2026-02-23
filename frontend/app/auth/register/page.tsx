@@ -43,7 +43,7 @@ export default function RegisterPage() {
   return (
     <div className={auth.card}>
       <Link href="/" className={auth.logo}>
-        Aurum.
+        NoNEx.
       </Link>
 
       <h1 className={auth.title}>Create account</h1>

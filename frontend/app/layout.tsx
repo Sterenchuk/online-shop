@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "NOn Existent",
+  title: "NoN Existent",
   description: "Shop with intention to own non existent",
 };
 

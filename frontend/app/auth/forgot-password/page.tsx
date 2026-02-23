@@ -14,10 +14,9 @@ export default function ForgotPasswordPage() {
     if (!email) return;
     setLoading(true);
     try {
-      // await authService.forgotPassword(email);
       setSent(true);
     } catch {
-      setSent(true); // don't reveal if email exists
+      setSent(true);
     } finally {
       setLoading(false);
     }
@@ -26,7 +25,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className={auth.card}>
       <Link href="/" className={auth.logo}>
-        Aurum.
+        NoNEx.
       </Link>
 
       {!sent ? (

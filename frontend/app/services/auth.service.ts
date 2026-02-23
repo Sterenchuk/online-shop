@@ -14,7 +14,17 @@ export const authService = {
       throw new Error(error.message || "Login failed");
     }
 
-    return res.json();
+    const data = await res.json();
+
+    if (data?.data?.user) {
+      const { id, email: userEmail, role } = data.data.user;
+      localStorage.setItem(
+        "user",
+        JSON.stringify({ id, email: userEmail, role }),
+      );
+    }
+
+    return data;
   },
 
   refresh: async () => {
@@ -105,6 +115,8 @@ export const authService = {
       }
     } catch (error) {
       console.error("Logout error:", error);
+    } finally {
+      localStorage.removeItem("user");
     }
   },
 };
