@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 
 export const ORDER_DETAILS_SELECT: Prisma.OrderSelect = {
   id: true,
+  userId: true,
   status: true,
   totalAmount: true,
   createdAt: true,

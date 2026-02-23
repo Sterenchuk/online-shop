@@ -53,6 +53,17 @@ export class UserController {
     return { data: user, success: true, message: 'User created successfully' };
   }
 
+  @Put('password')
+  @ApiOperation({ summary: 'Change password' })
+  @ApiBody({ type: ChangePasswordDto })
+  async changePassword(
+    @CurrentUser('id', UUIDValidationPipe) userId: string,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<IResponse<null>> {
+    await this.userService.changePassword(userId, dto.currentPassword, dto.newPassword);
+    return { data: null, success: true, message: 'Password changed successfully' };
+  }
+
   @Put(':id')
   @ApiOperation({ summary: 'Update a user' })
   @ApiParam({ name: 'id', description: 'UUID of the user' })
@@ -91,17 +102,5 @@ export class UserController {
   ): Promise<IResponse<any>> {
     const user = await this.userService.updateProfile(userId, dto);
     return { data: user, success: true, message: 'Profile updated successfully' };
-  }
-
-  @Put('password')
-  @ApiOperation({ summary: 'Change password' })
-  @ApiBody({ type: ChangePasswordDto })
-  @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
-  async changePassword(
-    @CurrentUser('id', UUIDValidationPipe) userId: string,
-    @Body() dto: ChangePasswordDto,
-  ): Promise<IResponse<null>> {
-    await this.userService.changePassword(userId, dto.currentPassword, dto.newPassword);
-    return { data: null, success: true, message: 'Password changed successfully' };
   }
 }

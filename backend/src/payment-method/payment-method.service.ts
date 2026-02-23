@@ -1,12 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PaymentMethodRepository } from './payment-method.repository';
 import { StripeService } from 'src/stripe/stripe.service';
+import { UserService } from 'src/user/user.service';
 
 @Injectable()
 export class PaymentMethodService {
   constructor(
     private readonly repo: PaymentMethodRepository,
     private readonly stripeService: StripeService,
+    private readonly usersService: UserService,
   ) {}
 
   async getUserPaymentMethods(userId: string) {
@@ -16,11 +18,7 @@ export class PaymentMethodService {
   async getPaymentMethodById(paymentMethodId: string, userId: string) {
     const method = await this.repo.findById(paymentMethodId);
 
-    if (!method) {
-      throw new NotFoundException('Payment method not found');
-    }
-
-    if (method.userId !== userId) {
+    if (!method || method.userId !== userId) {
       throw new NotFoundException('Payment method not found');
     }
 
@@ -32,6 +30,13 @@ export class PaymentMethodService {
 
     if (!stripeMethod.card) {
       throw new BadRequestException('Only card payment methods are supported');
+    }
+
+    const stripeCustomerId = await this.getOrCreateStripeCustomer(userId);
+    try {
+      await this.stripeService.attachPaymentMethod(stripePaymentMethodId, stripeCustomerId);
+    } catch (err: any) {
+      if (!err?.message?.includes('already been attached')) throw err;
     }
 
     if (isDefault) {
@@ -60,7 +65,14 @@ export class PaymentMethodService {
   async delete(paymentMethodId: string, userId: string) {
     const method = await this.getPaymentMethodById(paymentMethodId, userId);
 
-    await this.stripeService.detachPaymentMethod(method.stripePaymentMethodId);
+    try {
+      const pm = await this.stripeService.retrievePaymentMethod(method.stripePaymentMethodId);
+      if (pm.customer) {
+        await this.stripeService.detachPaymentMethod(method.stripePaymentMethodId);
+      }
+    } catch (err) {
+      return this.repo.delete(paymentMethodId);
+    }
 
     if (method.isDefault) {
       const others = await this.repo.findByUserId(userId);
@@ -71,5 +83,23 @@ export class PaymentMethodService {
     }
 
     return this.repo.delete(paymentMethodId);
+  }
+
+  private async getOrCreateStripeCustomer(userId: string): Promise<string> {
+    const user = await this.usersService.getUserById(userId);
+    if (!user) throw new NotFoundException('User not found');
+
+    if (user.stripeCustomerId) {
+      return user.stripeCustomerId;
+    }
+
+    const customer = await this.stripeService.createCustomer({
+      email: user.email,
+      metadata: { userId },
+    });
+
+    await this.usersService.updateStripeCustomerId(userId, customer.id);
+
+    return customer.id;
   }
 }

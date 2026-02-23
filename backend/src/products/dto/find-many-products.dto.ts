@@ -88,8 +88,6 @@ export class FindManyProductsDto {
   @Min(0)
   offset?: number;
 
-  // --- New fields for flexible sorting and thresholds ---
-
   @ApiPropertyOptional({
     description: 'Sort by field',
     example: 'salesCount',

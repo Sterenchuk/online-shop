@@ -7,7 +7,9 @@ import { AllExceptionsFilter } from './common/filters/all-exception.filter';
 import cookieParser from 'cookie-parser';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    rawBody: true,
+  });
   app.setGlobalPrefix('shop');
 
   app.use(cookieParser());

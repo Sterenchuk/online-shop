@@ -23,8 +23,6 @@ export class UserService {
   }
 
   async getUserByEmail(email: string) {
-    console.log(email);
-
     return await this.repo.getByEmail(email);
   }
 
@@ -35,6 +33,10 @@ export class UserService {
       ...data,
       password: hashedPassword,
     });
+  }
+
+  async updateStripeCustomerId(userId: string, stripeCustomerId: string) {
+    return this.repo.update(userId, { stripeCustomerId });
   }
 
   async updateUser(id: string, data: Prisma.UserUpdateInput) {

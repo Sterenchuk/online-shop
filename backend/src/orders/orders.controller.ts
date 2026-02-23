@@ -7,7 +7,6 @@ import {
   Put,
   Param,
   Req,
-  Res,
   HttpCode,
   HttpStatus,
   UsePipes,
@@ -22,15 +21,25 @@ import { CheckoutOrderDto } from './dto/checkout-order.dto';
 import { UpdateShippingDto } from './dto/update-shipping.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import type { IResponse } from 'src/common/interfaces/general.response';
+import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
 
 @ApiTags('orders')
-@UseGuards(JwtAuthGuard)
 @Controller('orders')
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
-  @Post('checkout')
+  @Post('webhook')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Stripe webhook endpoint' })
+  async stripeWebhook(@Req() req: RawBodyRequest<Request>): Promise<IResponse<null>> {
+    const sig = req.headers['stripe-signature'] as string;
+    await this.ordersService.handleStripeWebhook(req.rawBody!, sig);
+    return { data: null, success: true };
+  }
+
+  @Post()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Checkout cart and create a new order' })
   @ApiBody({ type: CheckoutOrderDto })
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
@@ -43,6 +52,7 @@ export class OrdersController {
   }
 
   @Post(':orderId/pay')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Create payment intent for an order' })
   @ApiParam({ name: 'orderId', description: 'UUID of the order' })
   async payOrder(@Param('orderId', UUIDValidationPipe) orderId: string): Promise<IResponse<any>> {
@@ -54,16 +64,8 @@ export class OrdersController {
     };
   }
 
-  @Post('webhook')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Stripe webhook endpoint' })
-  async stripeWebhook(@Req() req: Request): Promise<IResponse<null>> {
-    const sig = req.headers['stripe-signature'] as string;
-    await this.ordersService.handleStripeWebhook(req.body, sig);
-    return { data: null, success: true };
-  }
-
   @Get()
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get all orders for current user' })
   async getUserOrders(
     @CurrentUser('id', UUIDValidationPipe) userId: string,
@@ -73,6 +75,7 @@ export class OrdersController {
   }
 
   @Get(':orderId')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get order details' })
   @ApiParam({ name: 'orderId', description: 'UUID of the order' })
   async getUserOrderDetails(
@@ -83,7 +86,8 @@ export class OrdersController {
   }
 
   @Put(':orderId/cancel')
-  @ApiOperation({ summary: 'Cancel an order (only pending orders)' })
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Cancel a pending order' })
   @ApiParam({ name: 'orderId', description: 'UUID of the order' })
   async cancelOrder(
     @Param('orderId', UUIDValidationPipe) orderId: string,
@@ -93,6 +97,7 @@ export class OrdersController {
   }
 
   @Put(':orderId/status')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Update order status (admin only)' })
   @ApiParam({ name: 'orderId', description: 'UUID of the order' })
   @ApiBody({ type: UpdateOrderStatusDto })
@@ -105,7 +110,8 @@ export class OrdersController {
   }
 
   @Put(':orderId/shipping')
-  @ApiOperation({ summary: 'Update shipping info (only for pending orders)' })
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Update shipping info for a pending order' })
   @ApiParam({ name: 'orderId', description: 'UUID of the order' })
   @ApiBody({ type: UpdateShippingDto })
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))

@@ -13,7 +13,6 @@ export class ProductsService {
   async create(data: CreateProductDto) {
     const { images, categoryId, ...productData } = data;
 
-    // Generate unique slug
     const slug = await this.generateUniqueSlug(productData.name);
 
     const product = await this.repo.create(categoryId, {
@@ -51,7 +50,6 @@ export class ProductsService {
       if (filters.priceMin) where.price.gte = filters.priceMin;
       if (filters.priceMax) where.price.lte = filters.priceMax;
     }
-    console.log(filters.priceMax);
     if (filters.minSalesCount) where.salesCount = { gte: filters.minSalesCount };
     if (filters.minRating) where.averageRating = { gte: filters.minRating };
 

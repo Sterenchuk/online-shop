@@ -11,12 +11,18 @@ export class StripeService {
     });
   }
 
-  async createPaymentIntent(amount: number, currency = 'usd', metadata?: Record<string, string>) {
+  async createPaymentIntent(
+    amount: number,
+    currency = 'usd',
+    metadata?: Record<string, string>,
+    customerId?: string,
+  ) {
     return this.stripe.paymentIntents.create({
       amount,
       currency,
       payment_method_types: ['card'],
       metadata,
+      ...(customerId ? { customer: customerId } : {}),
     });
   }
 
@@ -28,8 +34,27 @@ export class StripeService {
     return this.stripe.paymentMethods.retrieve(id);
   }
 
+  async attachPaymentMethod(
+    paymentMethodId: string,
+    customerId: string,
+  ): Promise<Stripe.PaymentMethod> {
+    return this.stripe.paymentMethods.attach(paymentMethodId, {
+      customer: customerId,
+    });
+  }
+
   async detachPaymentMethod(id: string) {
     return this.stripe.paymentMethods.detach(id);
+  }
+
+  async createCustomer(params: {
+    email?: string;
+    metadata?: Record<string, string>;
+  }): Promise<Stripe.Customer> {
+    return this.stripe.customers.create({
+      email: params.email,
+      metadata: params.metadata,
+    });
   }
 
   constructEvent(rawBody: Buffer | string, signature: string): Stripe.Event {
@@ -37,7 +62,6 @@ export class StripeService {
     if (!webhookSecret) {
       throw new Error('STRIPE_WEBHOOK_SECRET is not configured');
     }
-
     return this.stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
   }
 }

@@ -54,6 +54,16 @@ export class ReviewsRepository {
             name: true,
           },
         },
+        product: {
+          select: {
+            name: true,
+            images: {
+              select: {
+                url: true,
+              },
+            },
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
