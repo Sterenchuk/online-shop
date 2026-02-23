@@ -8,6 +8,7 @@ datasource db {
 
 model User {
   id              String   @id @default(uuid())
+  stripeCustomerId  String? 
   role            Role     @default(USER)
   email           String   @unique
   password        String   @db.Text
@@ -16,12 +17,12 @@ model User {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  refreshToken     RefreshToken?
-  actionTokens     ActionToken[]
-  cart             Cart?
-  reviews          Review[]
-  orders           Order[]
-  paymentMethods   PaymentMethod[]
+  refreshToken      RefreshToken?
+  actionTokens      ActionToken[]
+  cart              Cart?
+  reviews           Review[]
+  orders            Order[]
+  paymentMethods    PaymentMethod[]
   shippingAddresses ShippingAddress[]
 }
 
@@ -31,9 +32,8 @@ model Category {
   slug     String  @unique
   imageUrl String?
 
-  isValidated Boolean @default(false) 
+  isValidated Boolean @default(false)
 
-  // Self-relation for the tree
   parentId String?
   parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
   children Category[] @relation("CategoryTree")
@@ -42,53 +42,51 @@ model Category {
 }
 
 model Product {
-  id          String    @id @default(uuid())  
-  name        String    
-  slug        String    @unique
-  price       Int       // cents
-  stock       Int       @default(0)
-  isFeatured  Boolean   @default(false)
+  id          String  @id @default(uuid())
+  name        String
+  slug        String  @unique
+  price       Int // cents
+  stock       Int     @default(0)
+  isFeatured  Boolean @default(false)
   description String
 
-  // Performance optimization fields
   salesCount    Int      @default(0)
   averageRating Decimal? @default(0) @db.Decimal(3, 2)
   reviewCount   Int      @default(0)
 
   categoryId String
-  category  Category @relation(fields: [categoryId], references: [id])
+  category   Category @relation(fields: [categoryId], references: [id])
 
-  images    ProductImage[]
-  cartItems CartItem[]
-  reviews   Review[]
+  images     ProductImage[]
+  cartItems  CartItem[]
+  reviews    Review[]
   orderItems OrderItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Indexes for performance
   @@index([name])
   @@index([salesCount])
   @@index([averageRating])
   @@index([categoryId, salesCount])
   @@index([categoryId, averageRating])
-} 
+}
 
 model ProductImage {
   id        String  @id @default(uuid())
   productId String
   url       String
-  position  Int     @default(0) // order of display
+  position  Int     @default(0)
   isPrimary Boolean @default(false)
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
-model Review { 
+model Review {
   id        String   @id @default(uuid())
   userId    String
   productId String
-  rating    Int      // 1–5 
+  rating    Int // 1–5
   title     String?
   body      String?  @db.Text
   createdAt DateTime @default(now())
@@ -99,45 +97,55 @@ model Review {
   @@unique([userId, productId])
 }
 
-model Cart { 
+model Cart {
   id        String   @id @default(uuid())
   userId    String   @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   items CartItem[]
 }
 
-model CartItem{
-  id        String   @id @default(uuid())
+model CartItem {
+  id        String @id @default(uuid())
   cartId    String
   productId String
-  quantity  Int      @default(1)
+  quantity  Int    @default(1)
 
-  cart    Cart      @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  product Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@unique([cartId, productId])
 }
 
-model Order { 
+model Order {
   id          String      @id @default(uuid())
   userId      String
   status      OrderStatus @default(PENDING)
-  totalAmount Int         // cents
+  totalAmount Int // cents
 
-  fullName    String
-  address     String
-  city        String
-  country     String
-  postalCode  String
-  phone       String?
+  fullName   String
+  address    String
+  city       String
+  country    String
+  postalCode String 
+  phone      String?
+
+  shippingAddressId String?
+  paymentMethodId   String?
+
+  stripePaymentIntentId String?
 
   createdAt DateTime @default(now())
 
-  user  User        @relation(fields: [userId], references: [id])
-  items OrderItem[]
+  user            User             @relation(fields: [userId], references: [id])
+  items           OrderItem[]
+  shippingAddress ShippingAddress? @relation(fields: [shippingAddressId], references: [id], onDelete: SetNull)
+  paymentMethod   PaymentMethod?   @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
 }
 
 model OrderItem {
@@ -154,17 +162,18 @@ model OrderItem {
 }
 
 model PaymentMethod {
-  id                     String   @id @default(uuid())
-  userId                 String
-  last4                  String   
-  brand                  String   
-  expiryMonth            Int
-  expiryYear             Int
-  stripePaymentMethodId  String   @unique 
-  isDefault              Boolean  @default(false)
-  createdAt              DateTime @default(now())
+  id                    String   @id @default(uuid())
+  userId                String
+  last4                 String
+  brand                 String
+  expiryMonth           Int
+  expiryYear            Int
+  stripePaymentMethodId String   @unique
+  isDefault             Boolean  @default(false)
+  createdAt             DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
 
   @@index([userId])
 }
@@ -172,7 +181,7 @@ model PaymentMethod {
 model ShippingAddress {
   id         String   @id @default(uuid())
   userId     String
-  label      String  
+  label      String
   fullName   String
   address    String
   city       String
@@ -182,28 +191,29 @@ model ShippingAddress {
   isDefault  Boolean  @default(false)
   createdAt  DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
 
   @@index([userId])
 }
 
 model RefreshToken {
-  id        String    @id @default(uuid())
-  userId    String    @unique
-  tokenHash String    @unique
-  createdAt DateTime  @default(now())
-  expiresAt DateTime  
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  tokenHash String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model ActionToken {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
-  tokenHash String   @unique
+  tokenHash String    @unique
   type      TokenType
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

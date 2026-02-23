@@ -69,8 +69,6 @@ export class ProductsRepository {
     });
   }
 
-  // --- IMAGES ----
-
   async addImages(
     productId: string,
     images: { url: string; position?: number; isPrimary?: boolean }[],

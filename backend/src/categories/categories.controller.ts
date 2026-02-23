@@ -61,8 +61,6 @@ export class CategoriesController {
     return { data: children, success: true };
   }
 
-  // 🔒 ADMIN ONLY
-
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @Post()

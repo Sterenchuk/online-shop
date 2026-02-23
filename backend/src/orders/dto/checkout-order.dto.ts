@@ -1,26 +1,15 @@
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsString, IsNotEmpty, IsUUID, IsOptional } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class CheckoutOrderDto {
-  @IsString()
+  @ApiProperty({ description: 'UUID of the saved shipping address' })
+  @IsUUID()
   @IsNotEmpty()
-  fullName: string;
+  shippingAddressId: string;
 
-  @IsString()
+  @ApiProperty({ description: 'UUID of the saved payment method' })
+  @IsUUID()
   @IsNotEmpty()
-  address: string;
-
-  @IsString()
-  @IsNotEmpty()
-  city: string;
-
-  @IsString()
-  @IsNotEmpty()
-  country: string;
-
-  @IsString()
-  @IsNotEmpty()
-  postalCode: string;
-
-  @IsString()
-  phone?: string;
+  @IsOptional()
+  paymentMethodId?: string;
 }

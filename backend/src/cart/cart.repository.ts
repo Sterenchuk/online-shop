@@ -1,8 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { DatabaseService } from 'src/database/database.service';
 import { Prisma } from '@prisma/client';
-import { connect } from 'http2';
 import { AddItemInput } from './types/add-item.type';
+
+const ITEM_WITH_PRODUCT = {
+  id: true,
+  quantity: true,
+  productId: true,
+  cartId: true,
+  product: {
+    select: {
+      id: true,
+      name: true,
+      price: true,
+      stock: true,
+      images: {
+        select: { url: true, isPrimary: true },
+        orderBy: { isPrimary: 'desc' as const },
+      },
+    },
+  },
+} satisfies Prisma.CartItemSelect;
 
 @Injectable()
 export class CartRepository {
@@ -11,7 +29,9 @@ export class CartRepository {
   create(userId: string) {
     return this.db.cart.create({
       data: { user: { connect: { id: userId } } },
-      include: { items: true },
+      include: {
+        items: { select: ITEM_WITH_PRODUCT },
+      },
     });
   }
 
@@ -25,21 +45,25 @@ export class CartRepository {
   getByUserId(userId: string) {
     return this.db.cart.findFirst({
       where: { userId },
-      include: { items: { include: { product: true } } },
+      include: {
+        items: { select: ITEM_WITH_PRODUCT },
+      },
     });
   }
 
   getById(cartId: string) {
     return this.db.cart.findUnique({
       where: { id: cartId },
-      include: { items: { include: { product: true } } },
+      include: {
+        items: { select: ITEM_WITH_PRODUCT },
+      },
     });
   }
 
   getAllItems(cartId: string) {
     return this.db.cartItem.findMany({
       where: { cartId },
-      include: { product: true },
+      select: ITEM_WITH_PRODUCT,
     });
   }
 
@@ -57,13 +81,14 @@ export class CartRepository {
 
     return this.db.cartItem.findMany({
       where,
-      include: { product: true },
+      select: ITEM_WITH_PRODUCT,
     });
   }
 
   addItem(data: AddItemInput) {
     return this.db.cartItem.create({
       data,
+      select: ITEM_WITH_PRODUCT,
     });
   }
 
@@ -71,6 +96,7 @@ export class CartRepository {
     return this.db.cartItem.update({
       where: { id: cartItemId },
       data,
+      select: ITEM_WITH_PRODUCT,
     });
   }
 

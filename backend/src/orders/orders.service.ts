@@ -1,30 +1,50 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrdersRepository } from './orders.repository';
-import { DatabaseService } from 'src/database/database.service';
-import { ShippingInfo } from './types/shipping-info.type';
 import { OrderStatus } from '@prisma/client';
 import { StripeService } from 'src/stripe/stripe.service';
+import { CheckoutOrderDto } from './dto/checkout-order.dto';
+import { UpdateOrderInput } from './types/update-order.type';
+import { Stripe } from 'stripe';
+import { UserService } from 'src/user/user.service';
 
 @Injectable()
 export class OrdersService {
   constructor(
     private readonly repo: OrdersRepository,
     private stripeService: StripeService,
+    private userService: UserService,
   ) {}
 
-  async checkout(userId: string, shippingInfo: ShippingInfo) {
+  async checkout(userId: string, dto: CheckoutOrderDto) {
     return this.repo.withTransaction(async (tx) => {
       const cart = await tx.cart.findUnique({
         where: { userId },
         include: {
-          items: {
-            include: { product: true },
-          },
+          items: { include: { product: true } },
         },
       });
 
       if (!cart || cart.items.length === 0) {
         throw new BadRequestException('Cart is empty');
+      }
+
+      const shippingAddress = await tx.shippingAddress.findUnique({
+        where: { id: dto.shippingAddressId },
+      });
+
+      if (!shippingAddress || shippingAddress.userId !== userId) {
+        throw new NotFoundException('Shipping address not found');
+      }
+
+      let paymentMethodId: string | null = null;
+      if (dto.paymentMethodId) {
+        const paymentMethod = await tx.paymentMethod.findUnique({
+          where: { id: dto.paymentMethodId },
+        });
+        if (!paymentMethod || paymentMethod.userId !== userId) {
+          throw new NotFoundException('Payment method not found');
+        }
+        paymentMethodId = paymentMethod.id;
       }
 
       for (const item of cart.items) {
@@ -33,13 +53,11 @@ export class OrdersService {
             id: item.productId,
             stock: { gte: item.quantity },
           },
-          data: {
-            stock: { decrement: item.quantity },
-          },
+          data: { stock: { decrement: item.quantity } },
         });
 
         if (result.count === 0) {
-          throw new BadRequestException(`Not enough stock for ${item.product.name}`);
+          throw new BadRequestException(`Not enough stock for "${item.product.name}"`);
         }
       }
 
@@ -51,9 +69,16 @@ export class OrdersService {
       const order = await tx.order.create({
         data: {
           userId,
-          ...shippingInfo,
           totalAmount,
           status: OrderStatus.PENDING,
+          shippingAddressId: shippingAddress.id,
+          paymentMethodId,
+          fullName: shippingAddress.fullName,
+          address: shippingAddress.address,
+          city: shippingAddress.city,
+          country: shippingAddress.country,
+          postalCode: shippingAddress.postalCode,
+          phone: shippingAddress.phone ?? null,
         },
       });
 
@@ -78,16 +103,16 @@ export class OrdersService {
   }
 
   async getUserOrderDetails(orderId: string) {
-    return this.repo.getOrderById(orderId);
+    const order = await this.repo.getOrderById(orderId);
+    if (!order) throw new NotFoundException('Order not found');
+    return order;
   }
 
   async cancelOrder(orderId: string) {
     return this.repo.withTransaction(async (tx) => {
       const order = await this.repo.getOrderWithItems(orderId);
 
-      if (!order) {
-        throw new BadRequestException('Order not found');
-      }
+      if (!order) throw new NotFoundException('Order not found');
 
       const updated = await this.repo.updateStatusIfCurrent(
         orderId,
@@ -96,7 +121,7 @@ export class OrdersService {
       );
 
       if (updated.count === 0) {
-        throw new BadRequestException('Order cannot be cancelled');
+        throw new BadRequestException('Only pending orders can be cancelled');
       }
 
       for (const item of order.items) {
@@ -111,25 +136,22 @@ export class OrdersService {
     return this.repo.withTransaction(async (tx) => {
       const order = await this.repo.getOrderWithItems(orderId);
 
-      if (!order) {
-        throw new BadRequestException('Order not found');
-      }
+      if (!order) throw new NotFoundException('Order not found');
 
       if (!this.isValidTransition(order.status, newStatus)) {
-        throw new BadRequestException('Invalid status transition');
+        throw new BadRequestException(`Cannot transition from ${order.status} to ${newStatus}`);
       }
 
-      // Increment salesCount when order is confirmed
       if (newStatus === OrderStatus.CONFIRMED && order.status === OrderStatus.PENDING) {
         for (const item of order.items) {
           await this.repo.incrementProductSalesCount(item.productId, item.quantity);
         }
       }
 
-      // Decrement salesCount if confirmed order is cancelled
       if (newStatus === OrderStatus.CANCELLED && order.status === OrderStatus.CONFIRMED) {
         for (const item of order.items) {
           await this.repo.decrementProductSalesCount(item.productId, item.quantity);
+          await this.repo.incrementProductStock(item.productId, item.quantity);
         }
       }
 
@@ -137,29 +159,39 @@ export class OrdersService {
     });
   }
 
-  async updateShippingInfo(orderId: string, shippingInfo: Partial<ShippingInfo>) {
+  async updateShippingInfo(orderId: string, dto: UpdateOrderInput) {
     const order = await this.repo.getStatusById(orderId);
 
-    if (!order) {
-      throw new BadRequestException('Order not found');
-    }
+    if (!order) throw new NotFoundException('Order not found');
 
     if (order.status !== OrderStatus.PENDING) {
       throw new BadRequestException('Cannot modify shipping info after order confirmation');
     }
 
-    return this.repo.update(orderId, shippingInfo);
+    return this.repo.update(orderId, dto);
   }
 
   async createPaymentIntent(orderId: string) {
     const order = await this.repo.getOrderById(orderId);
-    if (!order) throw new BadRequestException('Order not found');
+    if (!order) throw new NotFoundException('Order not found');
 
-    if (order.status !== OrderStatus.PENDING) throw new BadRequestException('Order is not pending');
+    if (order.status !== OrderStatus.PENDING) {
+      throw new BadRequestException('Order is not pending');
+    }
 
-    const paymentIntent = await this.stripeService.createPaymentIntent(order.totalAmount, 'usd', {
-      orderId: order.id,
-    });
+    const user = await this.userService.getUserById(order.userId);
+    const stripeCustomerId = user?.stripeCustomerId ?? undefined;
+
+    const paymentIntent = await this.stripeService.createPaymentIntent(
+      order.totalAmount,
+      'usd',
+      { orderId: order.id },
+      stripeCustomerId,
+    );
+
+    await this.repo.update(orderId, {
+      stripePaymentIntentId: paymentIntent.id,
+    } as any);
 
     return {
       clientSecret: paymentIntent.client_secret,
@@ -167,16 +199,31 @@ export class OrdersService {
     };
   }
 
-  async handleStripeWebhook(rawBody: any, signature: string) {
-    const event = this.stripeService.constructEvent(rawBody, signature);
+  async handleStripeWebhook(rawBody: Buffer, sig: string): Promise<void> {
+    let event: Stripe.Event;
+    try {
+      event = this.stripeService.constructEvent(rawBody, sig);
+    } catch (err) {
+      throw new BadRequestException(`Webhook signature verification failed: ${err.message}`);
+    }
 
-    if (event.type === 'payment_intent.succeeded') {
-      const paymentIntent = event.data.object as any;
-      const orderId = paymentIntent.metadata?.orderId;
-
-      if (orderId) {
-        await this.updateOrderStatus(orderId, OrderStatus.CONFIRMED);
+    switch (event.type) {
+      case 'payment_intent.succeeded': {
+        const intent = event.data.object as Stripe.PaymentIntent;
+        const orderId = intent.metadata?.orderId;
+        if (!orderId) break;
+        await this.repo.update(orderId, { status: OrderStatus.CONFIRMED });
+        break;
       }
+      case 'payment_intent.payment_failed': {
+        const intent = event.data.object as Stripe.PaymentIntent;
+        const orderId = intent.metadata?.orderId;
+        if (!orderId) break;
+        console.error(`Payment failed for order ${orderId}:`, intent.last_payment_error?.message);
+        break;
+      }
+      default:
+        break;
     }
   }
 
@@ -188,7 +235,6 @@ export class OrdersService {
       DELIVERED: [],
       CANCELLED: [],
     };
-
     return transitions[current].includes(next);
   }
 }
