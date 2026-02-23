@@ -12,33 +12,28 @@ export default function LandingPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Check if user is authenticated and refresh token if needed
     checkAuthStatus();
   }, []);
 
   const checkAuthStatus = async () => {
     try {
       setIsLoading(true);
-      // Try to refresh the token - this will determine if user is authenticated
       await authService.refresh();
       setIsAuthenticated(true);
-      // Redirect authenticated users to shop page
       router.push("/shop");
     } catch (error) {
-      // User is not authenticated or refresh failed
       setIsAuthenticated(false);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Show loading state while checking auth
   if (isLoading) {
     return (
       <div className={styles.landing}>
         <nav className={styles.nav}>
           <Link href="/" className={styles.navLogo}>
-            Aurum.
+            NoNEx.
           </Link>
         </nav>
         <section className={styles.hero}>
@@ -50,16 +45,15 @@ export default function LandingPage() {
     );
   }
 
-  // Only render for unauthenticated users
   if (isAuthenticated) {
-    return null; // Will redirect in useEffect
+    return null;
   }
 
   return (
     <div className={styles.landing}>
       <nav className={styles.nav}>
         <Link href="/" className={styles.navLogo}>
-          Aurum.
+          NoNEx.
         </Link>
         <ul className={styles.navLinks}>
           <li>

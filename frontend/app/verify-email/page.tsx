@@ -104,7 +104,7 @@ export default function VerifyEmailPage() {
     <div className={auth.layout}>
       <div className={`${auth.card} ${styles.card}`}>
         <Link href="/" className={`${auth.logo} ${styles.logo}`}>
-          Aurum.
+          NoNEx.
         </Link>
         <Suspense fallback={<p className={auth.subtitle}>Loading...</p>}>
           <VerifyEmailContent />

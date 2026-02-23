@@ -1,35 +1,33 @@
-export type Order = {
-  id: string;
-  userId: string;
-  status: OrderStatus;
-  totalAmount: number; // cents
+export interface OrderItem {
+  productId: string;
+  productName: string;
+  unitPrice: number;
+  quantity: number;
+}
 
+export type OrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELLED";
+
+export interface Order {
+  id: string;
+  status: OrderStatus;
+  totalAmount: number;
+  createdAt: string;
   fullName: string;
   address: string;
   city: string;
   country: string;
   postalCode: string;
-  phone?: string | null;
-
-  createdAt: Date;
-
+  phone?: string;
   items: OrderItem[];
-};
-
-export enum OrderStatus {
-  PENDING = "PENDING",
-  PAID = "PAID",
-  SHIPPED = "SHIPPED",
-  DELIVERED = "DELIVERED",
-  CANCELLED = "CANCELLED",
+  paymentMethod?: {
+    brand: string;
+    last4: string;
+    expiryMonth: number;
+    expiryYear: number;
+  };
 }
-
-export type OrderItem = {
-  id: string;
-  orderId: string;
-  productId: string;
-
-  productName: string;
-  unitPrice: number;
-  quantity: number;
-};

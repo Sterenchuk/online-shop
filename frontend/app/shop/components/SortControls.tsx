@@ -15,6 +15,40 @@ const TITLE_MAP: Record<string, string> = {
   salesCount: "Top Sellers",
 };
 
+const ArrowDown = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <line x1="12" y1="3" x2="12" y2="21" />
+    <polyline points="6 15 12 21 18 15" />
+  </svg>
+);
+
+const ArrowUp = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <line x1="12" y1="21" x2="12" y2="3" />
+    <polyline points="6 9 12 3 18 9" />
+  </svg>
+);
+
 interface SortControlsProps {
   filters: ProductFilters;
   onSortByChange: (key: ProductFilters["sortBy"]) => void;
@@ -57,14 +91,14 @@ export function SortControls({
               onClick={() => onSortOrderChange("desc")}
               title="Descending"
             >
-              ↓
+              <ArrowDown />
             </button>
             <button
               className={`${styles.sortOrderBtn} ${filters.sortOrder === "asc" ? styles.sortOrderBtnActive : ""}`}
               onClick={() => onSortOrderChange("asc")}
               title="Ascending"
             >
-              ↑
+              <ArrowUp />
             </button>
           </div>
         </div>

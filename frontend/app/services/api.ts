@@ -11,22 +11,6 @@ function processRefreshQueue() {
   refreshQueue = [];
 }
 
-/**
- * Enhanced API fetch with automatic token refresh on 401
- *
- * How it works:
- * 1. Makes the initial request
- * 2. If 401 (Unauthorized) is received AND retry is true:
- *    - Checks if a refresh is already in progress
- *    - If not, starts a refresh request to get new access token
- *    - Queues all other requests to retry after refresh completes
- *    - Retries the original request with new token
- * 3. If refresh fails, redirects to login
- *
- * @param endpoint - API endpoint path (e.g., "/api/products")
- * @param options - Fetch options (method, body, headers, etc.)
- * @param retry - Whether to retry with refresh on 401 (default: true)
- */
 export async function apiFetch(
   endpoint: string,
   options: RequestInit = {},
@@ -76,6 +60,7 @@ export async function apiGet(endpoint: string) {
   const response = await apiFetch(endpoint, {
     method: "GET",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
   });
 
   if (!response.ok) {
@@ -106,6 +91,7 @@ export async function apiPut(endpoint: string, data?: any) {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: data ? JSON.stringify(data) : undefined,
+    credentials: "include",
   });
 
   if (!response.ok) {
@@ -123,8 +109,16 @@ export async function apiDelete(endpoint: string) {
   });
 
   if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.message || "Request failed");
+    try {
+      const error = await response.json();
+      throw new Error(error.message || "Request failed");
+    } catch {
+      throw new Error("Request failed");
+    }
+  }
+
+  if (response.status === 204) {
+    return null;
   }
 
   return response.json();

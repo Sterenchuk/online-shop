@@ -28,7 +28,6 @@ function ResetPasswordForm() {
     setLoading(true);
     setError("");
     try {
-      // await authService.resetPassword(token, form.password);
       setDone(true);
     } catch (err: any) {
       setError(err.message || "Link is invalid or expired.");
@@ -124,7 +123,7 @@ export default function ResetPasswordPage() {
   return (
     <div className={auth.card}>
       <Link href="/" className={auth.logo}>
-        Aurum.
+        NoNEx.
       </Link>
       <Suspense fallback={<p className={auth.subtitle}>Loading...</p>}>
         <ResetPasswordForm />
