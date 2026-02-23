@@ -9,347 +9,274 @@ This project includes:
 - 💳 Stripe Payment Integration
 - 📧 Email Service (SMTP)
 - 📄 Swagger API Documentation
-- 🐳 Docker Support (WIP)
+- 🐳 Docker Support
 
 ---
 
 # 🚀 Getting Started
 
-## 1️⃣ Clone Repository
+## Option A — Docker (Recommended)
+
+The fastest way to get everything running locally. Docker will start the backend, frontend, and a PostgreSQL database automatically.
+
+### 1️⃣ Clone Repository
 
 ```bash
-git clone <your-repository-url>
+git clone https://github.com/Sterenchuk/online-shop.git
 cd online-shop
 ```
 
-## 2️⃣ Install Dependencies
+### 2️⃣ Create `.env` File
 
-```bash
-npm install
-```
+Copy the template at the bottom of this README into a `.env` file in the project root and fill in the required values (see each section below for guidance).
 
-## 3️⃣ Setup Environment Variables
-
-Create a `.env` file in the project root and configure it (see full documentation below).
-
-## 4️⃣ Run Application
-
-```bash
-npm run start
-```
-
-Backend will run on:
-
-```
-http://localhost:3000
-```
-
----
-
-# 📚 API Documentation (Swagger)
-
-After starting the server, Swagger documentation is available at:
-
-```
-http://localhost:3000/shop-api/docs
-```
-
-This provides:
-
-- All available endpoints
-- Request/response schemas
-- Authentication testing
-- Live API interaction
-
----
-
-# 🐳 Docker Setup (Work in Progress)
+### 3️⃣ Start All Services
 
 ```bash
 docker compose up --build
 ```
 
----
+This starts:
 
-# 🌍 Try It Online
+- **PostgreSQL** on port `5432`
+- **Backend** on `http://localhost:3000`
+- **Frontend** on `http://localhost:3001`
 
-Add deployment link here when available.
+### 4️⃣ Seed the Database
 
-Example:
+Run the Prisma seed inside the running backend container:
+
+```bash
+docker exec -it backend npx prisma db seed
+```
+
+This creates an admin user, a test user, and sample products using the credentials defined in seed/data/users.data for email and passsword Password123!. (.env not works there)
+
+### 5️⃣ Set Up Stripe CLI (Webhook Forwarding)
+
+Stripe webhooks need to be forwarded to your local backend while developing. Install the Stripe CLI and run:
+
+```bash
+# Install (macOS)
+brew install stripe/stripe-cli/stripe
+
+# Install (Linux / Windows — see https://stripe.com/docs/stripe-cli)
+
+# Log in once
+stripe login
+
+# Forward events to your local backend
+stripe listen --forward-to http://localhost:3000/shop-api/webhooks/stripe
+```
+
+The CLI will print a webhook signing secret like `whsec_...`. Copy it into your `.env`:
 
 ```
-https://your-domain.com
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+Restart the backend after adding this value (`docker compose restart backend`).
+
+---
+
+## Option B — Manual (Without Docker)
+
+### 1️⃣ Clone & Install
+
+```bash
+git clone https://github.com/Sterenchuk/online-shop.git
+cd online-shop
+npm install
+```
+
+### 2️⃣ Setup Environment Variables
+
+Create a `.env` file and fill it in (see template below).
+
+### 3️⃣ Run PostgreSQL
+
+Make sure a PostgreSQL instance is running and that `DATABASE_URL` in your `.env` points to it. (I used Neon before but use smaller seeds in prev versions)
+
+### 4️⃣ Run the App
+
+```bash
+npm run start
+```
+
+Backend runs on `http://localhost:3000`.
+
+---
+
+# 📚 API Documentation (Swagger)
+
+After starting the server, Swagger docs are at:
+
+```
+http://localhost:3000/shop-api/docs
 ```
 
 ---
 
 # ⚙️ Environment Variables
 
-This project uses environment variables to configure behavior across development, testing, and production environments.
-
-Create a `.env` file in the root of the project.
+Create a `.env` in the project root. Every section below explains what each variable does.
 
 ---
 
-# 🖥 Server Configuration
-
-## PORT
-
-Port where backend server runs.
-
-Example:
+## 🖥 Server
 
 ```
-PORT=3000
-```
-
-## HOST
-
-Server host binding.
-
-Examples:
-
-```
-HOST=localhost
-HOST=0.0.0.0
-```
-
-## NODE_ENV
-
-Application environment.
-
-```
+BE_PORT=3000
+BE_HOST=localhost
 NODE_ENV=development
-NODE_ENV=production
-NODE_ENV=test
-```
-
-## COOKIE_DOMAIN
-
-Domain used for authentication cookies.
-
-```
 COOKIE_DOMAIN=localhost
-COOKIE_DOMAIN=.yourdomain.com
 ```
 
 ---
 
-# 🔐 Authentication (JWT)
-
-## JWT_ACCESS_SECRET
-
-Secret for signing access tokens.
-
-## JWT_REFRESH_SECRET
-
-Secret for signing refresh tokens.
-
-## JWT_ACCESS_EXPIRATION
-
-Access token lifetime.
+## 🔐 Authentication (JWT)
 
 ```
+JWT_ACCESS_SECRET=your-access-secret
+JWT_REFRESH_SECRET=your-refresh-secret
 JWT_ACCESS_EXPIRATION=15m
-```
-
-## JWT_REFRESH_EXPIRATION
-
-Refresh token lifetime.
-
-```
 JWT_REFRESH_EXPIRATION=7d
 ```
 
 ---
 
-# 📧 Mail Service (SMTP)
+## 🗄 Database (PostgreSQL)
 
-Used for:
-
-- Email verification
-- Password reset
-- Notifications
-
-## Required Variables
+### Local / Manual
 
 ```
-SMTP_HOST=
-SMTP_PORT=
-SMTP_USER=
-SMTP_PASS=
+DATABASE_URL=postgresql://user:password@localhost:5432/online_shop
 ```
 
-## 🔧 How to Setup Mail Service (Gmail Example)
+### Docker
 
-### 1️⃣ Enable App Passwords
+When using `docker compose`, PostgreSQL runs as a service named `postgres`. Use:
 
-- Go to Google Account → Security
-- Enable 2‑Factor Authentication
-- Generate an **App Password**
+```
+DATABASE_URL=postgresql://postgres:postgres@postgres:5432/online_shop
 
-### 2️⃣ Configure .env
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=online_shop
+```
+
+The `POSTGRES_*` variables are picked up by the official `postgres` Docker image to initialise the database on first start.
+
+---
+
+## 📧 Mail Service (SMTP)
+
+Used for email verification, password reset, and order notifications.
+
+### Gmail (recommended for local dev)
+
+1. Go to **Google Account → Security**
+2. Enable **2-Factor Authentication**
+3. Go to **App Passwords** and generate one for "Mail"
 
 ```
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=your-email@gmail.com
-SMTP_PASS=your-app-password
+SMTP_PASS=your-16-char-app-password
 ```
 
-⚠️ Never commit real credentials.
+### Mailtrap (zero-config local testing — no real emails sent)
 
-For production, consider using:
+Sign up free at [mailtrap.io](https://mailtrap.io), create an inbox, and copy the SMTP credentials:
 
-- SendGrid
-- Mailgun
-- AWS SES
+```
+SMTP_HOST=sandbox.smtp.mailtrap.io
+SMTP_PORT=2525
+SMTP_USER=<mailtrap-user>
+SMTP_PASS=<mailtrap-pass>
+```
 
 ---
 
-# 💳 Stripe Payment Integration
+## 💳 Stripe Payment Integration
 
-Used for processing card payments.
+### 1️⃣ Create a Stripe Account
 
-## Required Variables
-
-```
-STRIPE_SECRET_KEY=
-STRIPE_PUBLISHABLE_KEY=
-STRIPE_WEBHOOK_SECRET=
-```
-
-## 🔧 How to Setup Stripe
-
-### 1️⃣ Create Account
-
-- Register at [https://stripe.com](https://stripe.com)
+Register at [https://stripe.com](https://stripe.com).
 
 ### 2️⃣ Get API Keys
 
-Dashboard → Developers → API Keys
-
-You will get:
-
-- `pk_test_...` → Publishable key (frontend)
-- `sk_test_...` → Secret key (backend)
-
-### 3️⃣ Configure Webhook
-
-1. Go to Developers → Webhooks
-2. Add endpoint:
+**Dashboard → Developers → API Keys**
 
 ```
-http://localhost:3000/shop-api/webhooks/stripe
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_PUBLISHABLE_KEY=pk_test_...
 ```
 
-3. Select events like:
+### 3️⃣ Webhook Secret (Stripe CLI)
 
-- payment_intent.succeeded
-- payment_intent.payment_failed
-
-4. Copy the generated webhook secret:
+Run the Stripe CLI listener (see Docker step 5 above) and paste the printed secret:
 
 ```
 STRIPE_WEBHOOK_SECRET=whsec_...
 ```
 
-## 🧪 Stripe Test Cards
+### 🧪 Test Cards
 
-Successful payment:
+| Scenario           | Card Number           |
+| ------------------ | --------------------- |
+| Successful payment | `4242 4242 4242 4242` |
+| Failed payment     | `4000 0000 0000 0002` |
 
-```
-4242424242424242
-```
-
-Failed payment:
-
-```
-4000000000000002
-```
-
-⚠️ These work only in test mode.
+Use any future expiry date and any 3-digit CVC. These only work in test mode.
 
 ---
 
-# 👤 Init / Seeding Configuration
-
-Used for automatic admin/test user creation.
+## 👤 Seeding / Init
 
 ```
-ADMIN_PASSWORD=
-TEST_USER_PASSWORD=
-TEST_SUCCESS_CARD=
-TEST_FAIL_CARD=
+ADMIN_PASSWORD=your-admin-password
+TEST_USER_PASSWORD=your-test-user-password
+TEST_SUCCESS_CARD=4242424242424242
+TEST_FAIL_CARD=4000000000000002
 ```
 
 ---
 
-# 🗄 Database
-
-## DATABASE_URL
-
-PostgreSQL connection string.
-
-Example:
-
-```
-DATABASE_URL=postgresql://user:password@localhost:5432/dbname
-```
-
-Make sure PostgreSQL is running before starting the server.
-
----
-
-# 🌐 Frontend Integration
-
-## CLIENT_URL
-
-Frontend base URL (used for CORS and redirects).
+## 🌐 Frontend Integration
 
 ```
 CLIENT_URL=http://localhost:3001
-```
-
-## NEXT_PUBLIC_API_URL
-
-Public API URL for frontend.
-
-```
 NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
-Must start with `NEXT_PUBLIC_` to be exposed to browser.
-
 ---
 
-# 🔒 Security Best Practices
+# 🧾 Full `.env` Template
 
-- Never commit `.env` files.
-- Use different secrets for production.
-- Rotate JWT and Stripe secrets if compromised.
-- Use HTTPS in production.
-- Store secrets in secure vaults (e.g., Docker secrets, CI/CD variables).
-
----
-
-# 🧾 Example .env Template
-
-```
+```env
+# SERVER
 BE_PORT=3000
 BE_HOST=localhost
+NODE_ENV=development
+COOKIE_DOMAIN=localhost
 
+# AUTH
 JWT_ACCESS_SECRET=
 JWT_REFRESH_SECRET=
 JWT_ACCESS_EXPIRATION=15m
 JWT_REFRESH_EXPIRATION=7d
 
-NODE_ENV=development
-COOKIE_DOMAIN=localhost
+# DATABASE
+DATABASE_URL=postgresql://postgres:postgres@postgres:5432/online_shop
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=online_shop
 
-# MAIL SERVICE
-SMTP_HOST=
-SMTP_PORT=
+# MAIL SERVICE (Gmail example — swap for Mailtrap in local dev)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
 SMTP_USER=
 SMTP_PASS=
 
@@ -358,26 +285,24 @@ STRIPE_SECRET_KEY=
 STRIPE_PUBLISHABLE_KEY=
 STRIPE_WEBHOOK_SECRET=
 
-# INIT SERVICE
+# SEEDING
 ADMIN_PASSWORD=
 TEST_USER_PASSWORD=
 TEST_SUCCESS_CARD=4242424242424242
 TEST_FAIL_CARD=4000000000000002
 
-# DATABASE
-DATABASE_URL=
-
+# FRONTEND
 CLIENT_URL=http://localhost:3001
 NEXT_PUBLIC_API_URL=http://localhost:3000
 ```
 
 ---
 
-✅ Project is ready for local development.
+# 🌍 Deployment
 
-If you deploy it, remember to update:
+When deploying, remember to update:
 
-- CLIENT_URL
-- NEXT_PUBLIC_API_URL
-- COOKIE_DOMAIN
-- Stripe webhook endpoint
+- `CLIENT_URL`
+- `NEXT_PUBLIC_API_URL`
+- `COOKIE_DOMAIN`
+- Stripe webhook endpoint in the Stripe Dashboard
