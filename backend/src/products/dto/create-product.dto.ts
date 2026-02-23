@@ -10,7 +10,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { CreateProductImageDto } from 'src/product-images/dto/create-product-image.dto';
+import { CreateProductImageDto } from 'src/products/dto/create-product-image.dto';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateProductDto {

@@ -13,14 +13,7 @@ export class ProductsService {
   async create(data: CreateProductDto) {
     const { images, categoryId, ...productData } = data;
 
-    // Generate unique slug
-    const baseSlug = await createSlugFromName(productData.name);
-    let slug = baseSlug;
-    let counter = 1;
-
-    while (await this.repo.findBySlug(slug)) {
-      slug = `${baseSlug}-${counter++}`;
-    }
+    const slug = await this.generateUniqueSlug(productData.name);
 
     const product = await this.repo.create(categoryId, {
       ...productData,
@@ -35,64 +28,66 @@ export class ProductsService {
   }
 
   async findById(productId: string) {
-    const product = await this.repo.findByIdWithImages(productId);
-
-    if (!product) {
-      throw new NotFoundException('Product not found');
-    }
-
+    const product = await this.repo.findById(productId);
+    if (!product) throw new NotFoundException('Product not found');
     return product;
   }
 
-  async findMany(filters: FindManyProductsArgs) {
+  async findByIdWithImages(productId: string) {
+    return this.repo.findByIdWithImages(productId);
+  }
+
+  async findMany(filters: FindManyProductsArgs & { limit?: number; offset?: number }) {
     const where: Prisma.ProductWhereInput = {};
 
-    if (filters.name) {
-      where.name = { contains: filters.name, mode: 'insensitive' };
-    }
-
-    if (filters.description) {
-      where.description = {
-        contains: filters.description,
-        mode: 'insensitive',
-      };
-    }
-
-    if (filters.categoryId) {
-      where.categoryId = filters.categoryId;
-    }
+    if (filters.name) where.name = { contains: filters.name, mode: 'insensitive' };
+    if (filters.description)
+      where.description = { contains: filters.description, mode: 'insensitive' };
+    if (filters.categoryId) where.categoryId = filters.categoryId;
 
     if (filters.priceMin || filters.priceMax) {
       where.price = {};
-
-      if (filters.priceMin) {
-        where.price.gte = filters.priceMin;
-      }
-
-      if (filters.priceMax) {
-        where.price.lte = filters.priceMax;
-      }
+      if (filters.priceMin) where.price.gte = filters.priceMin;
+      if (filters.priceMax) where.price.lte = filters.priceMax;
     }
+    if (filters.minSalesCount) where.salesCount = { gte: filters.minSalesCount };
+    if (filters.minRating) where.averageRating = { gte: filters.minRating };
 
-    return this.repo.findMany(where);
+    const orderBy: Prisma.ProductOrderByWithRelationInput = {};
+    if (filters.sortBy) orderBy[filters.sortBy] = filters.sortOrder || 'desc';
+
+    return this.repo.findMany(where, {
+      orderBy,
+      take: filters.limit || 50,
+      skip: filters.offset || 0,
+    });
+  }
+
+  async getBestSellers(limit: number = 10, categoryId?: string) {
+    const where: Prisma.ProductWhereInput = categoryId ? { categoryId } : {};
+    return this.repo.findMany(where, { orderBy: { salesCount: 'desc' }, take: limit });
+  }
+
+  async getTopRated(limit: number = 10, categoryId?: string, minReviews: number = 5) {
+    const where: Prisma.ProductWhereInput = { reviewCount: { gte: minReviews } };
+    if (categoryId) where.categoryId = categoryId;
+
+    return this.repo.findMany(where, { orderBy: { averageRating: 'desc' }, take: limit });
+  }
+
+  async getFeatured(limit: number = 10) {
+    return this.repo.findMany({ isFeatured: true }, { take: limit });
   }
 
   async update(productId: string, data: UpdateProductDto) {
     const { images, ...productData } = data;
 
     if (productData?.name) {
-      const baseSlug = await createSlugFromName(productData.name);
-      let slug = baseSlug;
-      let counter = 1;
-
-      while (await this.repo.findBySlug(slug)) {
-        slug = `${baseSlug}-${counter++}`;
-      }
-
+      const slug = await this.generateUniqueSlug(productData.name, productId);
       await this.repo.update(productId, { ...productData, slug });
+    } else if (Object.keys(productData).length) {
+      await this.repo.update(productId, productData);
     }
-
-    await this.repo.update(productId, productData);
 
     if (images?.length) {
       await this.handleUpdateImages(productId, images);
@@ -106,14 +101,11 @@ export class ProductsService {
   }
 
   async addImages(productId: string, images: any[]) {
-    const hasPrimary = images.some((img) => img.isPrimary);
-
-    if (hasPrimary) {
+    if (images.some((img) => img.isPrimary)) {
       await this.repo.clearPrimary(productId);
     }
 
     await this.repo.addImages(productId, images);
-
     return this.repo.findImagesByProductId(productId);
   }
 
@@ -127,11 +119,39 @@ export class ProductsService {
 
   private async handleUpdateImages(productId: string, images: any[]) {
     for (const img of images) {
-      if (img.isPrimary === true) {
+      if (img.isPrimary) {
         await this.repo.setPrimary(productId, img.id);
       } else {
         await this.repo.updateImage(img.id, img);
       }
     }
+  }
+
+  private async generateUniqueSlug(name: string, excludeId?: string) {
+    let baseSlug = await createSlugFromName(name);
+    let slug = baseSlug;
+    let counter = 1;
+
+    while (await this.repo.findBySlug(slug, excludeId)) {
+      slug = `${baseSlug}-${counter++}`;
+    }
+
+    return slug;
+  }
+
+  private buildWhere(filters: FindManyProductsArgs): Prisma.ProductWhereInput {
+    const where: Prisma.ProductWhereInput = {};
+
+    if (filters.name) where.name = { contains: filters.name, mode: 'insensitive' };
+    if (filters.description)
+      where.description = { contains: filters.description, mode: 'insensitive' };
+    if (filters.categoryId) where.categoryId = filters.categoryId;
+    if (filters.priceMin || filters.priceMax) {
+      where.price = {};
+      if (filters.priceMin) where.price.gte = filters.priceMin;
+      if (filters.priceMax) where.price.lte = filters.priceMax;
+    }
+
+    return where;
   }
 }

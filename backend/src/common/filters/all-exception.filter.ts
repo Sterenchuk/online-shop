@@ -23,17 +23,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let message: string | string[] = 'Internal server error';
     let error = 'InternalServerError';
 
-    // 1. Handle Prisma Errors
     if (exception instanceof Prisma.PrismaClientKnownRequestError) {
       const prismaError = this.handlePrismaError(exception);
       status = prismaError.status;
       message = prismaError.message;
       error = prismaError.error;
       this.logger.warn(`Prisma Error: ${exception.code} - ${exception.message}`);
-    }
-
-    // 2. Handle HTTP Exceptions (including custom business logic exceptions)
-    else if (exception instanceof HttpException) {
+    } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const response = exception.getResponse();
 
@@ -46,17 +42,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
 
       this.logger.warn(`HTTP Exception: ${status} - ${exception.message}`);
-    }
-
-    // 3. Handle Validation Errors (from class-validator)
-    else if (this.isValidationError(exception)) {
+    } else if (this.isValidationError(exception)) {
       status = HttpStatus.BAD_REQUEST;
       message = this.extractValidationMessages(exception);
       error = 'ValidationError';
       this.logger.warn(`Validation Error: ${JSON.stringify(message)}`);
-    }
-    // 4. Handle Unknown Errors
-    else if (exception instanceof Error) {
+    } else if (exception instanceof Error) {
       message = exception.message;
       error = exception.name;
       this.logger.error(`Unexpected Error: ${exception.message}`, exception.stack);
@@ -67,8 +58,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
       statusCode: status,
       error,
       message: Array.isArray(message) ? message : [message],
-      //timestamp: new Date().toISOString(),
-      //path: httpAdapter.getRequestUrl(ctx.getRequest()),
     };
 
     httpAdapter.reply(ctx.getResponse(), responseBody, status);
@@ -81,7 +70,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
   } {
     switch (exception.code) {
       case 'P2002': {
-        // Unique constraint violation
         const match = exception.message.match(/fields:\s*\(`([^`]+)`\)/);
         const field = match ? match[1] : 'field';
         return {
@@ -91,7 +79,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
         };
       }
       case 'P2025': {
-        // Record not found
         return {
           status: HttpStatus.NOT_FOUND,
           message: 'Record not found',
@@ -99,7 +86,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
         };
       }
       case 'P2003': {
-        // Foreign key constraint violation
         return {
           status: HttpStatus.BAD_REQUEST,
           message: 'Invalid reference - related record does not exist',
@@ -107,7 +93,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
         };
       }
       case 'P2014': {
-        // Required relation violation
         return {
           status: HttpStatus.BAD_REQUEST,
           message: 'Required relation is missing',

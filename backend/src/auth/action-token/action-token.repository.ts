@@ -8,7 +8,7 @@ export class ActionTokenRepository {
   create(userId: string, data: Omit<Prisma.ActionTokenCreateInput, 'user'>) {
     return this.db.actionToken.create({
       data: {
-        user: { connect: { id: userId } }, // <-- connect by userId
+        user: { connect: { id: userId } },
         ...data,
       },
     });

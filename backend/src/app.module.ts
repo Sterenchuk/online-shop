@@ -8,6 +8,10 @@ import { CategoriesModule } from './categories/categories.module';
 import { ProductsModule } from './products/products.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { CartModule } from './cart/cart.module';
+import { OrdersModule } from './orders/orders.module';
+import { StripeModule } from './stripe/stripe.module';
+import { ShippingAddressModule } from './shipping-address/shipping-address.module';
+import { PaymentModule } from './payment-method/payment-method.module';
 
 @Module({
   imports: [
@@ -23,6 +27,10 @@ import { CartModule } from './cart/cart.module';
     ProductsModule,
     ReviewsModule,
     CartModule,
+    OrdersModule,
+    StripeModule,
+    ShippingAddressModule,
+    PaymentModule,
   ],
 })
 export class AppModule {}

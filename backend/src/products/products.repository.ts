@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { DatabaseService } from 'src/database/database.service';
+import { FindManyOptions } from './types/find-many-products.type';
 
 @Injectable()
 export class ProductsRepository {
@@ -15,9 +16,12 @@ export class ProductsRepository {
     });
   }
 
-  findBySlug(slug: string) {
-    return this.db.product.findUnique({
-      where: { slug },
+  findBySlug(slug: string, excludeId?: string) {
+    return this.db.product.findFirst({
+      where: {
+        slug,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+      },
     });
   }
 
@@ -38,14 +42,16 @@ export class ProductsRepository {
     });
   }
 
-  findMany(where: Prisma.ProductWhereInput) {
+  findMany(where: Prisma.ProductWhereInput, options: FindManyOptions = {}) {
+    const { orderBy = { createdAt: 'desc' }, take = 50, skip = 0 } = options;
+
     return this.db.product.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy,
+      take,
+      skip,
       include: {
-        images: {
-          where: { isPrimary: true },
-        },
+        images: { where: { isPrimary: true } },
       },
     });
   }
@@ -62,8 +68,6 @@ export class ProductsRepository {
       where: { id },
     });
   }
-
-  // --- IMAGES ----
 
   async addImages(
     productId: string,

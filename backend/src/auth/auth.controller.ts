@@ -91,8 +91,10 @@ export class AuthController {
   @ApiOperation({ summary: "Verify user' email" })
   @ApiResponse({ status: 200 })
   @Get('verify-email')
-  verifyEmail(@Query('token') token: VerifyEmailDto['token']) {
-    return this.authService.verifyEmail(token);
+  async verifyEmail(@Query('token') token: string, @Res({ passthrough: true }) res: Response) {
+    const { accessToken, refreshToken } = await this.authService.verifyEmail(token);
+    this.setAuthCookies(res, accessToken, refreshToken);
+    return { status: 'success' };
   }
 
   @Public()

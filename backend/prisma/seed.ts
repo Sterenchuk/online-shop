@@ -1,25 +1,15 @@
-import { PrismaClient, Role } from '@prisma/client';
+import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-import * as argon2 from 'argon2';
-import 'dotenv/config';
+import { Pool } from 'pg';
+import { seedUsers } from './seedUsers';
+import { seedCategories } from './seedCategories';
+import { seedProducts } from './seedProducts';
+import { seedReviews } from './seedReviews';
+import { seedAddresses } from './seedAddresses';
 
-// Create the adapter
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL!,
-});
-
-// Pass adapter to PrismaClient
-const prisma = new PrismaClient({
-  adapter,
-  log: ['query', 'info', 'warn', 'error'],
-});
-
-function createSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
   console.log('🚀 Starting database seeding...');
@@ -405,87 +395,27 @@ async function main() {
     console.log('  ⭐ Created review for iPhone 15 Pro (test user)');
   }
 
-  if (iphone && adminUser) {
-    await prisma.review.upsert({
-      where: { userId_productId: { userId: adminUser.id, productId: iphone.id } },
-      update: {},
-      create: {
-        title: 'Great but expensive',
-        body: 'Love the phone but the price is quite high. The display is beautiful and iOS is smooth as always. Battery life could be better.',
-        rating: 4,
-        userId: adminUser.id,
-        productId: iphone.id,
-      },
-    });
-    console.log('  ⭐ Created review for iPhone 15 Pro (admin user)');
-  }
+  // 1. Users
+  const users = await seedUsers(prisma);
 
-  if (samsung && testUser) {
-    await prisma.review.upsert({
-      where: { userId_productId: { userId: testUser.id, productId: samsung.id } },
-      update: {},
-      create: {
-        title: 'Best Android phone',
-        body: 'The S24 Ultra is the best Android phone I have ever used. The S Pen is incredibly useful and the 200MP camera takes stunning photos. Screen is gorgeous!',
-        rating: 5,
-        userId: testUser.id,
-        productId: samsung.id,
-      },
-    });
-    console.log('  ⭐ Created review for Samsung Galaxy S24 Ultra (test user)');
-  }
+  // 2. Categories  (returns slug → id map)
+  const categoryMap = await seedCategories(prisma);
 
-  if (samsung && adminUser) {
-    await prisma.review.upsert({
-      where: { userId_productId: { userId: adminUser.id, productId: samsung.id } },
-      update: {},
-      create: {
-        title: 'Powerful but heavy',
-        body: 'Amazing performance and features but the phone is quite heavy to hold for long periods. The camera zoom is unmatched though.',
-        rating: 4,
-        userId: adminUser.id,
-        productId: samsung.id,
-      },
-    });
-    console.log('  ⭐ Created review for Samsung Galaxy S24 Ultra (admin user)');
-  }
+  // 3. Products
+  const products = await seedProducts(prisma, categoryMap);
 
-  if (pixel && testUser) {
-    await prisma.review.upsert({
-      where: { userId_productId: { userId: testUser.id, productId: pixel.id } },
-      update: {},
-      create: {
-        title: 'Pure Android experience',
-        body: 'Love the clean Android experience and the camera AI features are incredible. Google Photos integration is seamless. Best software updates in the industry.',
-        rating: 5,
-        userId: testUser.id,
-        productId: pixel.id,
-      },
-    });
-    console.log('  ⭐ Created review for Google Pixel 8 Pro (test user)');
-  }
+  // 4. Reviews  (5 per user across various products)
+  await seedReviews(prisma, users, products);
 
-  if (pixel && adminUser) {
-    await prisma.review.upsert({
-      where: { userId_productId: { userId: adminUser.id, productId: pixel.id } },
-      update: {},
-      create: {
-        title: 'Good value for money',
-        body: 'Great phone at a competitive price point. Camera is excellent as expected from Google. Battery life is decent but not the best.',
-        rating: 4,
-        userId: adminUser.id,
-        productId: pixel.id,
-      },
-    });
-    console.log('  ⭐ Created review for Google Pixel 8 Pro (admin user)');
-  }
+  // 5. Shipping addresses  (1 per user)
+  await seedAddresses(prisma, users);
 
-  console.log('✅ Database seeded successfully!');
+  console.log('\n✅ Seed complete!\n');
 }
 
 main()
   .catch((e) => {
-    console.error('Error during seeding:', e);
+    console.error('❌ Seed failed:', e);
     process.exit(1);
   })
   .finally(async () => {

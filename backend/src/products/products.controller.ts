@@ -13,7 +13,7 @@ import {
   HttpStatus,
   Query,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiParam, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiParam, ApiBody, ApiQuery } from '@nestjs/swagger';
 
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import { ProductsService } from './products.service';
@@ -22,7 +22,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { FindManyProductsDto } from './dto/find-many-products.dto';
 import { UUIDValidationPipe } from 'src/common/pipes/uuid-validation.pipe';
 import type { IResponse } from 'src/common/interfaces/general.response';
-import { CreateProductImageDto } from 'src/product-images/dto/create-product-image.dto';
+import { CreateProductImageDto } from 'src/products/dto/create-product-image.dto';
 
 @ApiTags('products')
 @UseGuards(JwtAuthGuard)
@@ -32,8 +32,53 @@ export class ProductsController {
 
   @Get()
   @ApiOperation({ summary: 'Get many products' })
-  async getMany(@Query() dto: FindManyProductsDto): Promise<IResponse<any[]>> {
-    const products = await this.productsService.findMany(dto);
+  async getMany(@Query() dto: FindManyProductsDto): Promise<IResponse<any>> {
+    const products = await this.productsService.findMany({
+      ...dto,
+      sortBy: dto.sortBy || 'salesCount',
+      sortOrder: dto.sortOrder || 'desc',
+      minSalesCount: dto.minSalesCount || 0,
+      minRating: dto.minRating || 0,
+    });
+
+    return { data: products, success: true };
+  }
+
+  @Get('best-sellers')
+  @ApiOperation({ summary: 'Get best selling products' })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'categoryId', required: false, type: String })
+  async getBestSellers(
+    @Query('limit') limit?: number,
+    @Query('categoryId') categoryId?: string,
+  ): Promise<IResponse<any>> {
+    const products = await this.productsService.getBestSellers(limit || 10, categoryId);
+    return { data: products, success: true };
+  }
+
+  @Get('top-rated')
+  @ApiOperation({ summary: 'Get top rated products' })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'categoryId', required: false, type: String })
+  @ApiQuery({ name: 'minReviews', required: false, type: Number })
+  async getTopRated(
+    @Query('limit') limit?: number,
+    @Query('categoryId') categoryId?: string,
+    @Query('minReviews') minReviews?: number,
+  ): Promise<IResponse<any>> {
+    const products = await this.productsService.getTopRated(
+      limit || 10,
+      categoryId,
+      minReviews || 5,
+    );
+    return { data: products, success: true };
+  }
+
+  @Get('featured')
+  @ApiOperation({ summary: 'Get featured products' })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async getFeatured(@Query('limit') limit?: number): Promise<IResponse<any>> {
+    const products = await this.productsService.getFeatured(limit || 10);
     return { data: products, success: true };
   }
 
@@ -81,7 +126,7 @@ export class ProductsController {
   @ApiOperation({ summary: 'Delete a product' })
   @ApiParam({ name: 'id', description: 'UUID of the product' })
   @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@Param('id', UUIDValidationPipe) productId: string): Promise<IResponse<null>> {
+  async delete(@Param('id', UUIDValidationPipe) productId: string): Promise<IResponse<any>> {
     await this.productsService.delete(productId);
     return { data: null, success: true, message: 'Product deleted successfully' };
   }
@@ -105,7 +150,7 @@ export class ProductsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async deleteImage(
     @Param('imageId', UUIDValidationPipe) imageId: string,
-  ): Promise<IResponse<null>> {
+  ): Promise<IResponse<any>> {
     await this.productsService.deleteImage(imageId);
     return { data: null, success: true, message: 'Image deleted successfully' };
   }

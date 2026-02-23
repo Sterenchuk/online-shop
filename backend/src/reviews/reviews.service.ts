@@ -8,7 +8,9 @@ export class ReviewsService {
   constructor(private repo: ReviewsRepository) {}
 
   async create(userId: string, data: CreateReviewInput) {
-    return await this.repo.create(userId, data);
+    const review = await this.repo.create(userId, data);
+    await this.recalculateProductRating(data.productId);
+    return review;
   }
 
   async findById(reviewId: string) {
@@ -24,7 +26,7 @@ export class ReviewsService {
   }
 
   async findByProductId(productId: string) {
-    return await this.repo.getManyReviewsByproductId(productId);
+    return await this.repo.getManyReviewsByProductId(productId);
   }
 
   async update(reviewId: string, userId: string, data: UpdateReviewInput) {
@@ -34,7 +36,13 @@ export class ReviewsService {
       throw new NotFoundException(`Review with ID ${reviewId} not found`);
     }
 
-    return await this.repo.update(reviewId, data);
+    const updatedReview = await this.repo.update(reviewId, data);
+
+    if (data.rating !== undefined) {
+      await this.recalculateProductRating(review.productId);
+    }
+
+    return updatedReview;
   }
 
   async delete(reviewId: string, userId: string) {
@@ -45,5 +53,10 @@ export class ReviewsService {
     }
 
     await this.repo.delete(reviewId);
+    await this.recalculateProductRating(review.productId);
+  }
+
+  private async recalculateProductRating(productId: string) {
+    await this.repo.updateProductRating(productId);
   }
 }

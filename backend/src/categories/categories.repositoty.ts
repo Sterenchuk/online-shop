@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { DatabaseService } from 'src/database/database.service';
 import { CreateCategoryData } from './types/create-category.type';
+
 @Injectable()
 export class CategoriesRepository {
   constructor(private db: DatabaseService) {}
@@ -14,30 +15,62 @@ export class CategoriesRepository {
         ...rest,
         parent: parentId ? { connect: { id: parentId } } : undefined,
       },
+      include: {
+        parent: true,
+        children: true,
+      },
     });
   }
 
-  getById(categorrId: string) {
-    return this.db.category.findUnique({ where: { id: categorrId } });
+  getById(categoryId: string) {
+    return this.db.category.findUnique({
+      where: { id: categoryId },
+      include: {
+        parent: true,
+        children: true,
+        products: true,
+      },
+    });
   }
 
-  findByName(name: string, number: number) {
+  findChildren(categoryId: string) {
     return this.db.category.findMany({
-      where: { name: { contains: name, mode: 'insensitive' } },
-      orderBy: { name: 'desc' },
-      take: number,
+      where: { parentId: categoryId },
+    });
+  }
+
+  findMany(where: Prisma.CategoryWhereInput, limit: number = 100) {
+    return this.db.category.findMany({
+      where,
+      orderBy: { name: 'asc' },
+      take: limit,
+      include: {
+        parent: true,
+        children: true,
+      },
     });
   }
 
   getBySlug(slug: string) {
-    return this.db.category.findUnique({ where: { id: slug } });
+    return this.db.category.findUnique({
+      where: { slug },
+    });
   }
 
-  update(categorrId: string, data: Prisma.CategoryUpdateInput) {
-    return this.db.category.update({ where: { id: categorrId }, data });
+  update(categoryId: string, data: Prisma.CategoryUpdateInput) {
+    return this.db.category.update({
+      where: { id: categoryId },
+      data,
+      include: {
+        parent: true,
+        children: true,
+      },
+    });
   }
 
-  delete(categorrId: string) {
-    return this.db.category.delete({ where: { id: categorrId } });
+  delete(categoryId: string) {
+    return this.db.category.delete({
+      where: { id: categoryId },
+    });
   }
 }

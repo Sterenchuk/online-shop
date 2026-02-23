@@ -28,22 +28,21 @@ import type { IResponse } from 'src/common/interfaces/general.response';
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
+  @Get('user')
+  @ApiOperation({ summary: 'Get all reviews by user ID' })
+  async getByUserId(
+    @CurrentUser('id', UUIDValidationPipe) userId: string,
+  ): Promise<IResponse<any[]>> {
+    const reviews = await this.reviewsService.findByUserId(userId);
+    return { data: reviews, success: true };
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get review by ID' })
   @ApiParam({ name: 'id', description: 'UUID of the review' })
   async getById(@Param('id', UUIDValidationPipe) reviewId: string): Promise<IResponse<any>> {
     const review = await this.reviewsService.findById(reviewId);
     return { data: review, success: true };
-  }
-
-  @Get('user/:userId')
-  @ApiOperation({ summary: 'Get all reviews by user ID' })
-  @ApiParam({ name: 'userId', description: 'UUID of the user' })
-  async getByUserId(
-    @Param('userId', UUIDValidationPipe) userId: string,
-  ): Promise<IResponse<any[]>> {
-    const reviews = await this.reviewsService.findByUserId(userId);
-    return { data: reviews, success: true };
   }
 
   @Get('product/:productId')
@@ -61,7 +60,7 @@ export class ReviewsController {
   @ApiBody({ type: CreateReviewDto })
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
   async create(
-    @CurrentUser('sub', UUIDValidationPipe) userId: string,
+    @CurrentUser('id', UUIDValidationPipe) userId: string,
     @Body() dto: CreateReviewDto,
   ): Promise<IResponse<any>> {
     const review = await this.reviewsService.create(userId, dto);
@@ -74,7 +73,7 @@ export class ReviewsController {
   @ApiBody({ type: UpdateReviewDto })
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
   async update(
-    @CurrentUser('sub', UUIDValidationPipe) userId: string,
+    @CurrentUser('id', UUIDValidationPipe) userId: string,
     @Param('id', UUIDValidationPipe) reviewId: string,
     @Body() dto: UpdateReviewDto,
   ): Promise<IResponse<any>> {
@@ -87,7 +86,7 @@ export class ReviewsController {
   @ApiParam({ name: 'id', description: 'UUID of the review' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async delete(
-    @CurrentUser('sub', UUIDValidationPipe) userId: string,
+    @CurrentUser('id', UUIDValidationPipe) userId: string,
     @Param('id', UUIDValidationPipe) reviewId: string,
   ): Promise<IResponse<null>> {
     await this.reviewsService.delete(reviewId, userId);

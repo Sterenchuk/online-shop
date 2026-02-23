@@ -22,12 +22,51 @@ export class ReviewsRepository {
     return this.db.review.findUnique({ where: { id: reviewId } });
   }
 
-  getManyReviewsByUserId(userId: string) {
-    return this.db.review.findMany({ where: { userId } });
+  getManyReviewsByProductId(productId: string) {
+    return this.db.review.findMany({
+      where: { productId },
+      select: {
+        id: true,
+        userId: true,
+        rating: true,
+        body: true,
+        createdAt: true,
+        user: {
+          select: {
+            name: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
-  getManyReviewsByproductId(productId: string) {
-    return this.db.review.findMany({ where: { productId } });
+  getManyReviewsByUserId(userId: string) {
+    return this.db.review.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        rating: true,
+        body: true,
+        createdAt: true,
+        user: {
+          select: {
+            name: true,
+          },
+        },
+        product: {
+          select: {
+            name: true,
+            images: {
+              select: {
+                url: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   update(reviewId: string, data: UpdateReviewInput) {
@@ -38,6 +77,22 @@ export class ReviewsRepository {
   }
 
   delete(reviewId: string) {
-    this.db.review.delete({ where: { id: reviewId } });
+    return this.db.review.delete({ where: { id: reviewId } });
+  }
+
+  async updateProductRating(productId: string) {
+    const stats = await this.db.review.aggregate({
+      where: { productId },
+      _avg: { rating: true },
+      _count: true,
+    });
+
+    await this.db.product.update({
+      where: { id: productId },
+      data: {
+        averageRating: stats._avg.rating || 0,
+        reviewCount: stats._count,
+      },
+    });
   }
 }
