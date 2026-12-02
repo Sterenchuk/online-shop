@@ -1,95 +1,53 @@
-// import { Test, TestingModule } from '@nestjs/testing';
-// import { AuthController } from './auth.controller';
-// import { AuthService } from './auth.service';
+import { UnauthorizedException } from '@nestjs/common';
+import { AuthController } from './auth.controller';
 
-// describe('AuthController (Unit Test, All Flows)', () => {
-//   let controller: AuthController;
-//   let authService: AuthService;
+describe('AuthController', () => {
+  let controller: AuthController;
+  let auth: any;
+  let config: any;
+  let response: any;
 
-//   // Store token to simulate verify email
-//   let generatedToken: string;
+  beforeEach(() => {
+    auth = {
+      register: jest.fn().mockResolvedValue({ message: 'registered' }),
+      login: jest.fn().mockResolvedValue({ accessToken: 'access', refreshToken: 'refresh' }),
+      refreshTokens: jest.fn().mockResolvedValue({ accessToken: 'new-access', refreshToken: 'new-refresh' }),
+      verifyEmail: jest.fn().mockResolvedValue({ accessToken: 'verified-access', refreshToken: 'verified-refresh' }),
+      forgotPassword: jest.fn().mockResolvedValue({ success: true }),
+      resetPassword: jest.fn().mockResolvedValue({ success: true }),
+    };
+    config = { get: jest.fn().mockReturnValue('development') };
+    response = { cookie: jest.fn(), clearCookie: jest.fn() };
+    controller = new AuthController(auth, config);
+  });
 
-//   const mockAuthService = {
-//     register: jest.fn(async (dto) => {
-//       generatedToken = 'mocked-email-token';
-//       return { message: 'Registration successful. Check your email to verify account.' };
-//     }),
-//     verifyEmail: jest.fn(async (token: string) => {
-//       if (token !== generatedToken) throw new Error('Invalid token');
-//       return { success: true };
-//     }),
-//     login: jest.fn().mockResolvedValue({ accessToken: 'access', refreshToken: 'refresh' }),
-//     refreshTokens: jest
-//       .fn()
-//       .mockResolvedValue({ accessToken: 'newAccess', refreshToken: 'newRefresh' }),
-//     forgotPassword: jest.fn().mockResolvedValue({ success: true, message: 'Reset link sent' }),
-//     resetPassword: jest
-//       .fn()
-//       .mockResolvedValue({ success: true, message: 'Password reset is successful' }),
-//   };
+  it('registers and logs in while setting auth cookies', async () => {
+    await expect(controller.register({ email: 'u@example.com' } as any)).resolves.toEqual({ message: 'registered' });
+    expect(auth.register).toHaveBeenCalled();
+    await expect(controller.login({ email: 'u@example.com' } as any, response)).resolves.toEqual({ success: true });
+    expect(response.cookie).toHaveBeenCalledTimes(2);
+    expect(response.cookie).toHaveBeenCalledWith('access_token', 'access', expect.objectContaining({ httpOnly: true, secure: false }));
+  });
 
-//   beforeEach(async () => {
-//     const module: TestingModule = await Test.createTestingModule({
-//       controllers: [AuthController],
-//       providers: [{ provide: AuthService, useValue: mockAuthService }],
-//     }).compile();
+  it('refreshes tokens and rejects a missing refresh cookie', async () => {
+    const req = { cookies: { refresh_token: 'old' } } as any;
+    await expect(controller.refresh(req, response)).resolves.toEqual({ success: true, message: 'Tokens refreshed' });
+    expect(auth.refreshTokens).toHaveBeenCalledWith('old');
+    await expect(controller.refresh({ cookies: {} } as any, response)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
 
-//     controller = module.get<AuthController>(AuthController);
-//     authService = module.get<AuthService>(AuthService);
-//   });
+  it('verifies email, handles password recovery, and resets passwords', async () => {
+    await expect(controller.verifyEmail('token', response)).resolves.toEqual({ status: 'success' });
+    expect(auth.verifyEmail).toHaveBeenCalledWith('token');
+    await controller.forgotPassword('u@example.com');
+    expect(auth.forgotPassword).toHaveBeenCalledWith('u@example.com');
+    await controller.resetPasssword('reset-token', 'new-password');
+    expect(auth.resetPassword).toHaveBeenCalledWith('new-password', 'reset-token');
+  });
 
-//   it('should be defined', () => {
-//     expect(controller).toBeDefined();
-//   });
-
-//   it('should register user and return message', async () => {
-//     const registerRes = await controller.register({
-//       email: 'test@test.com',
-//       password: '123456',
-//       name: 'Test User',
-//       role: 'USER',
-//     });
-
-//     expect(registerRes.message).toContain('Registration successful');
-//     expect(mockAuthService.register).toHaveBeenCalled();
-//   });
-
-//   it('should verify email with token', async () => {
-//     const verifyRes = await controller.verifyEmail(generatedToken);
-
-//     expect(verifyRes.success).toBe(true);
-//     expect(mockAuthService.verifyEmail).toHaveBeenCalledWith(generatedToken);
-//   });
-
-//   it('should login user and return tokens', async () => {
-//     const result = await controller.login(
-//       { email: 'test@test.com', password: '123456' },
-//       {} as any,
-//     );
-
-//     expect(result.success).toBe(true);
-//     expect(result).toHaveProperty('success', true);
-//     expect(mockAuthService.login).toHaveBeenCalled();
-//   });
-
-//   it('should refresh tokens', async () => {
-//     const req = { cookies: { refresh_token: 'token' } } as any;
-//     const res = { cookie: jest.fn() } as any;
-
-//     const result = await controller.refresh(req, res);
-//     expect(result.success).toBe(true);
-//     expect(mockAuthService.refreshTokens).toHaveBeenCalledWith('token');
-//   });
-
-//   it('should send forgot password email', async () => {
-//     const result = await controller.forgotPassword('test@test.com');
-//     expect(result.success).toBe(true);
-//     expect(mockAuthService.forgotPassword).toHaveBeenCalledWith('test@test.com');
-//   });
-
-//   it('should reset password using token', async () => {
-//     const result = await controller.resetPasssword('token123', 'newPassword');
-//     expect(result.success).toBe(true);
-//     expect(mockAuthService.resetPassword).toHaveBeenCalledWith('newPassword', 'token123');
-//   });
-// });
+  it('clears auth cookies on logout and returns the current profile', async () => {
+    await expect(controller.logout(response)).resolves.toMatchObject({ success: true });
+    expect(response.clearCookie.mock.calls).toEqual([['access_token'], ['refresh_token']]);
+    await expect(controller.getProfile({ id: 'u1' })).resolves.toEqual({ success: true, user: { id: 'u1' } });
+  });
+});

@@ -1,0 +1,74 @@
+# Middle test tier: backend tested against a REAL Postgres (not mocked),
+# so migrations and actual queries get exercised. Still no frontend, no
+# Docker build — just the backend process + a Postgres service container.
+name: Integration-tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Only run the (slower) integration job when backend/db/migrations code
+  # actually changed.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      contents: read
+    outputs:
+      backend-integration: ${{steps.filter.outputs.backend-integration}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend-integration:
+                - 'backend/**'
+                - 'shared/**'
+                - 'db/**'
+                - 'migrations/**'
+
+  backend-integration:
+    needs: changes
+    if: needs.changes.outputs.backend-integration == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    # GitHub spins this up as a sidecar container for the job, reachable at
+    # localhost:5432 from the runner — this is a throwaway test database,
+    # not the real one.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U test -d test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/test
+      TEST_DATABASE_URL: postgresql://test:test@localhost:5432/test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      # Applies real migrations to the sidecar Postgres above — proves the
+      # migration files themselves are valid, not just the Prisma schema.
+      - run: npx prisma migrate deploy
+      # Runs test/orders-webhook.e2e-spec.ts: boots the Nest app in-process
+      # and POSTs a signed fake Stripe webhook payload at it, then checks
+      # the order row actually updated in the real Postgres above. No
+      # network call to Stripe itself — just proves our signature check +
+      # DB side-effect are correct.
+      - run: npm run test:webhook

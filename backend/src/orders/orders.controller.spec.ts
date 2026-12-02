@@ -143,7 +143,7 @@ describe('OrdersController (unit)', () => {
         headers: {
           'stripe-signature': 'whsec_test_signature',
         },
-        body: { type: 'payment_intent.succeeded' },
+        rawBody: Buffer.from('{"type":"payment_intent.succeeded"}'),
       } as any;
 
       const result: IResponse<null> = await controller.stripeWebhook(mockRequest);
@@ -151,7 +151,7 @@ describe('OrdersController (unit)', () => {
       expect(result.success).toBe(true);
       expect(result.data).toBeNull();
       expect(service.handleStripeWebhook).toHaveBeenCalledWith(
-        mockRequest.body,
+        mockRequest.rawBody,
         'whsec_test_signature',
       );
     });

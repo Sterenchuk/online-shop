@@ -1,0 +1,122 @@
+# Image publishing: builds the backend/frontend Docker images and pushes
+# them to Docker Hub, tagged with a version read from each service's own
+# VERSION file. Runs on push to main only — by then unit/integration/e2e
+# have already verified the code on the PR, so this job doesn't re-test
+# anything, it just packages and ships what already passed.
+# See docs/versioning.md for how the VERSION files + tags work together.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  # Only build/push the image for whichever service actually changed —
+  # a frontend-only commit shouldn't rebuild and push a new backend image.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      contents: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'db/**'
+              - 'migrations/**'
+              - 'shared/**'
+            frontend:
+              - 'frontend/**'
+              - 'shared/**'
+
+  backend-image:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # backend/VERSION is a plain-text file you bump by hand (e.g. 1.0.1)
+      # whenever you want a new release — this just reads its contents
+      # into a step output so the tag below can use it.
+      - name: Read version
+        id: version
+        run: echo "version=$(cat backend/VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to docker
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # context must be ./backend (not repo root) — the Dockerfile's
+      # `COPY package.json package-lock.json ./` assumes it's already
+      # inside the backend folder.
+      - name: Build and push backend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          # Only actually pushes on a real push to main — on anything else
+          # (if this workflow were ever triggered another way) it still
+          # builds, just to validate the Dockerfile, without publishing.
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          # Two tags per build: the exact version (so you can pin/rollback
+          # to it later) and `latest` (so "just run the newest one" keeps
+          # working without knowing the current version number).
+          tags: |
+            ${{ vars.DOCKERHUB_USERNAME }}/online-shop-backend:${{ steps.version.outputs.version }}
+            ${{ vars.DOCKERHUB_USERNAME }}/online-shop-backend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  frontend-image:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same pattern as the backend job above, reading frontend/VERSION
+      # instead — the two services are versioned independently.
+      - name: Read version
+        id: version
+        run: echo "version=$(cat frontend/VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to docker
+        uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          # Next.js bakes these into the built JS at build time (they're
+          # NEXT_PUBLIC_*, not read at runtime), so they have to be passed
+          # in as build-args here, not as container env vars later.
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ vars.STRIPE_PUBLISHABLE_KEY }}
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ${{ vars.DOCKERHUB_USERNAME }}/online-shop-frontend:${{ steps.version.outputs.version }}
+            ${{ vars.DOCKERHUB_USERNAME }}/online-shop-frontend:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

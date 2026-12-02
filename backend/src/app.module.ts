@@ -12,6 +12,8 @@ import { OrdersModule } from './orders/orders.module';
 import { StripeModule } from './stripe/stripe.module';
 import { ShippingAddressModule } from './shipping-address/shipping-address.module';
 import { PaymentModule } from './payment-method/payment-method.module';
+import { HealthController } from './health/health.controller';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -31,6 +33,8 @@ import { PaymentModule } from './payment-method/payment-method.module';
     StripeModule,
     ShippingAddressModule,
     PaymentModule,
+    HealthModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}

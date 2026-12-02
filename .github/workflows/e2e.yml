@@ -1,0 +1,125 @@
+# Slowest, most expensive test tier: the WHOLE stack running together
+# (Postgres + backend + frontend, all in Docker, built from the actual
+# Dockerfiles) with a real headless browser driving the real UI through
+# Playwright. Only this tier can catch cross-service problems — wrong
+# NEXT_PUBLIC_API_URL, CORS, cookie/domain mismatches — that unit and
+# integration tests structurally can't see because they never run the
+# services together. Only runs against/into main, since it's the most
+# likely tier to be flaky and the most expensive to run on every push.
+name: end-to-end
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  e2e-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      # docker-compose.yml interpolates ${POSTGRES_USER} etc. from a .env
+      # file, but .env is gitignored (it holds real secrets locally) — so
+      # CI has to write its own disposable, dummy-value .env before compose
+      # can read it. None of these values need to be real: Stripe calls
+      # and email sending are never exercised by the smoke tests below.
+      - name: Write .env for docker compose
+        run: |
+          cat <<EOF > .env
+          BE_PORT=3001
+          BE_HOST=0.0.0.0
+          NODE_ENV=production
+
+          JWT_ACCESS_SECRET=test-access-secret
+          JWT_REFRESH_SECRET=test-refresh-secret
+          JWT_ACCESS_EXPIRATION=15m
+          JWT_REFRESH_EXPIRATION=7d
+          COOKIE_DOMAIN=localhost
+
+          SMTP_HOST=localhost
+          SMTP_PORT=1025
+          SMTP_USER=test
+          SMTP_PASS=test
+
+          STRIPE_SECRET_KEY=sk_test_dummy
+          STRIPE_PUBLISHABLE_KEY=pk_test_dummy
+          STRIPE_WEBHOOK_SECRET=whsec_dummy
+
+          ADMIN_PASSWORD=test-admin-password
+          TEST_USER_PASSWORD=test-user-password
+          TEST_SUCCESS_CARD=4242424242424242
+          TEST_FAIL_CARD=4000000000000002
+
+          POSTGRES_USER=test
+          POSTGRES_PASSWORD=test
+          POSTGRES_DB=test
+          DATABASE_URL=postgresql://test:test@postgres:5432/test
+
+          CLIENT_URL=http://localhost:3000
+          NEXT_PUBLIC_API_URL=http://localhost:3001
+          EOF
+
+      # Builds the real images from backend/Dockerfile + frontend/Dockerfile
+      # and starts all three containers, same as running this locally.
+      - name: Start app stack
+        run: docker compose up -d --build postgres backend frontend
+
+      # The containers' own healthchecks (in docker-compose.yml) only prove
+      # the processes are up — this waits until the HTTP ports actually
+      # respond, so Playwright doesn't start hitting a half-booted app.
+      - name: Wait for frontend to be ready
+        run: npx wait-on http://localhost:3000 http://localhost:3001/shop/health --timeout 120000
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Playwright itself lives in frontend/package.json, so the runner
+      # needs the frontend's node_modules even though the app under test
+      # is already running in its own container.
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+
+      # GitHub's runner has no browser binaries by default, and chromium
+      # needs its OS-level deps (fonts, codecs, etc.) installed too.
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      # Runs every spec under frontend/e2e/ against the containers started
+      # above. BASE_URL overrides playwright.config.ts's default, in case
+      # ports ever differ between local and CI.
+      - name: Run e2e tests
+        working-directory: frontend
+        run: npx playwright test
+        env:
+          BASE_URL: http://localhost:3000
+
+      # Screenshots/traces from any failing test, downloadable from the
+      # run's Summary page — this is how you'd debug a CI-only failure
+      # without being able to see the browser yourself.
+      - name: Upload playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
+      # If anything above failed, dump every container's logs to the job
+      # output — cheaper than re-running with SSH debugging.
+      - name: Dump stack logs on failure
+        if: failure()
+        run: docker compose logs
+
+      # Always tear down, pass or fail, so the next run starts from a
+      # clean Postgres volume instead of leftover test data.
+      - name: Tear down stack
+        if: always()
+        run: docker compose down -v

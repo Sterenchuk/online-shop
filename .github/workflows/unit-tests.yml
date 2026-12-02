@@ -1,0 +1,71 @@
+# Fastest/cheapest test tier: each component tested alone, no real DB,
+# no other services involved. Runs on every push and every PR, to every
+# branch — this is the "did I break this file by itself?" check.
+name: unit-tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Detects which part of the monorepo actually changed, so we only run
+  # the backend job for backend changes and the frontend job for frontend
+  # changes — not both, every time.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      contents: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      db: ${{ steps.filter.outputs.db }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          # shared/** affects both, since either side could import from it
+          filters: |
+            backend:
+                - 'backend/**'
+                - 'shared/**'
+            frontend:
+                - 'frontend/**'
+                - 'shared/**'
+
+  # Backend unit tests (Jest specs matching *.spec.ts), mocked — no Postgres.
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      # Prisma client is generated from schema.prisma; the build/tests
+      # import from it, so this has to run before `npm run test`.
+      - run: npx prisma generate
+      - run: npm run test
+
+  # Frontend unit tests (Vitest specs), mocked — no backend, no browser.
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run test

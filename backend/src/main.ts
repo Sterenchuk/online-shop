@@ -16,7 +16,7 @@ async function bootstrap() {
 
   const configSerive = app.get(ConfigService);
   const port = configSerive.get<number>('BE_PORT', 3000);
-  const host = configSerive.get<string>('BE_HOST', 'localhost');
+  const host = configSerive.get<string>('BE_HOST', '0.0.0.0');
   const nodeEnv = configSerive.get<string>('NODE_ENV', 'develop');
   const clientUrl = configSerive.get<string>('CLIENT_URL', 'http://localhost:3001');
 
