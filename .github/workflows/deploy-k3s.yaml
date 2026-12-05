@@ -1,0 +1,44 @@
+name: deploy-k3s
+
+on:
+  workflow_run:
+    workflows: [deploy]
+    types: [completed]
+
+jobs:
+  apply:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: [self-hosted, k3s]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply manifests
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/postgres.yaml
+          kubectl apply -f k8s/backend.yaml
+          kubectl apply -f k8s/frontend.yaml
+          kubectl apply -f k8s/ingress.yaml
+
+      - name: Read versions
+        id: version
+        run: |
+          echo "backend=$(cat backend/VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+          echo "frontend=$(cat frontend/VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Roll out backend
+        run: |
+          kubectl set image deployment/backend \
+            backend=${{ vars.DOCKERHUB_USERNAME }}/online-shop-backend:${{ steps.version.outputs.backend }} \
+            -n online-shop
+          kubectl rollout status deployment/backend -n online-shop --timeout=120s
+
+      - name: Roll out frontend
+        run: |
+          kubectl set image deployment/frontend \
+            frontend=${{ vars.DOCKERHUB_USERNAME }}/online-shop-frontend:${{ steps.version.outputs.frontend }} \
+            -n online-shop
+          kubectl rollout status deployment/frontend -n online-shop --timeout=120s
