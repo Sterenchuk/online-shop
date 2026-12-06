@@ -10,7 +10,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     rawBody: true,
   });
-  app.setGlobalPrefix('shop');
+  app.setGlobalPrefix('api');
 
   app.use(cookieParser());
 
@@ -47,7 +47,7 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('shop-api/docs', app, document);
+  SwaggerModule.setup('api/docs', app, document);
 
   await app.listen(port, host);
 }

@@ -1,0 +1,52 @@
+# The image tag here is a placeholder — the deploy workflow
+# (.github/workflows/deploy-k3s.yaml) overwrites it with
+# `kubectl set image` after each push to main, using backend/VERSION.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: online-shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: YOUR_DOCKERHUB_USERNAME/online-shop-backend:latest
+          ports:
+            - containerPort: 3001
+          envFrom:
+            - configMapRef:
+                name: online-shop-config
+            - secretRef:
+                name: online-shop-secrets
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3001
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3001
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: online-shop
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 3001
+      targetPort: 3001

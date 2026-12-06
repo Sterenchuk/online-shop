@@ -37,7 +37,7 @@ services:
       - '3001:3001'
     healthcheck:
       test:
-        ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3001/shop/health || exit 1']
+        ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3001/api/health || exit 1']
       interval: 10s
       timeout: 5s
       retries: 10
@@ -65,7 +65,7 @@ services:
     profiles: ['stripe']
     environment:
       STRIPE_API_KEY: ${STRIPE_SECRET_KEY}
-    command: listen --forward-to http://app-backend:3001/shop/orders/webhook
+    command: listen --forward-to http://app-backend:3001/api/orders/webhook
     depends_on:
       - backend
 
