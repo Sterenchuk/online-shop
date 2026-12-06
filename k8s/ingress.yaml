@@ -1,0 +1,43 @@
+# k3s ships Traefik as its default ingress controller, so a plain
+# networking.k8s.io Ingress is enough — no extra controller to install.
+#
+# TLS is NOT wired up here. Once you've pointed DNS at your cluster and
+# installed cert-manager (docs/deployment/README.md step 5 has the two
+# commands), uncomment the `tls:` block and the cert-manager annotation
+# below, and point A records for shop.sansesdevelopment.uk and
+# api.sansesdevelopment.uk at your cluster's public IP.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: online-shop
+  namespace: online-shop
+  annotations:
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.entrypoints: web, websecure
+spec:
+  rules:
+    - host: shop.sansesdevelopment.uk
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 3000
+    - host: api.sansesdevelopment.uk
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 3001
+  # tls:
+  #   - hosts:
+  #       - shop.sansesdevelopment.uk
+  #       - api.sansesdevelopment.uk
+  #     secretName: online-shop-tls

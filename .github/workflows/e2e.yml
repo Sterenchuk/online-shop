@@ -59,7 +59,7 @@ jobs:
           DATABASE_URL=postgresql://test:test@postgres:5432/test
 
           CLIENT_URL=http://localhost:3000
-          NEXT_PUBLIC_API_URL=http://localhost:3001
+          NEXT_PUBLIC_API_URL=http://localhost:3001/api
           EOF
 
       # Builds the real images from backend/Dockerfile + frontend/Dockerfile
@@ -71,7 +71,7 @@ jobs:
       # the processes are up — this waits until the HTTP ports actually
       # respond, so Playwright doesn't start hitting a half-booted app.
       - name: Wait for frontend to be ready
-        run: npx wait-on http://localhost:3000 http://localhost:3001/shop/health --timeout 120000
+        run: npx wait-on http://localhost:3000 http://localhost:3001/api/health --timeout 120000
 
       - uses: actions/setup-node@v7
         with:

@@ -1,0 +1,24 @@
+# Non-secret runtime config. Anything here is visible to anyone who can
+# `kubectl get configmap -o yaml` in this namespace — real secrets go in
+# secret.yaml instead (see secret.example.yaml + docs/deployment/k3s-secrets.md).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: online-shop-config
+  namespace: online-shop
+data:
+  BE_PORT: '3001'
+  BE_HOST: '0.0.0.0'
+  NODE_ENV: production
+  COOKIE_DOMAIN: sansesdevelopment.uk
+  JWT_ACCESS_EXPIRATION: 15m
+  JWT_REFRESH_EXPIRATION: 7d
+
+  POSTGRES_USER: postgres
+  POSTGRES_DB: online_shop
+
+  SMTP_HOST: smtp-relay.brevo.com
+  SMTP_PORT: '587'
+
+  CLIENT_URL: https://shop.sansesdevelopment.uk
+  NEXT_PUBLIC_API_URL: https://api.sansesdevelopment.uk
